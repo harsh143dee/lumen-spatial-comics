@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Codex Evidence Pack</title>
+<link rel="stylesheet" href="style.css">
+<style>
+article{max-width:800px;padding:32px 22px;margin:auto}article a{color:#c8b8ff;text-decoration:underline;text-underline-offset:4px}
+h2{font-size:21px;letter-spacing:-.5px;margin:32px 0 8px}p,li{font-size:16px;line-height:1.65;color:#d1cfe0}
+article img{width:100%;border-radius:16px;max-height:270px;object-fit:cover;margin-top:22px}
+section{border-top:1px solid var(--line);margin-top:26px}code{color:#d9cfff;overflow-wrap:anywhere}
+@media print{body,p,li,code,article a,small{color:#111;background:white}article img{display:none}section{break-inside:avoid}}
+</style></head><body><article>
+<small>BUILD WITH CODEX · 13 DEC 2026</small>
+<h1>Lumen — Spatial Comic Reader &amp; Studio</h1>
+<p>Codex evidence pack · Browser MVP · <a href="index.html">Launch Lumen</a></p>
+<img src="station.webp" alt="Twilight at the station from The Last Signal">
+<h2>What to try first</h2>
+<p>Move the pointer over Mira, press <b>I</b> and look at where her words sit. Close the inspector. In Studio, draw a pin around the same dialogue on the flattened sample. Toggle the depth view, then export your settings.</p>
+<section><h2>01 &nbsp; Understand</h2>
+<p>A comic reader needs to read lettering while following action. Applying a different displacement to every pixel can bend letters alongside hair and clouds. The acceptance test was simple. With motion on, dialogue in the authored chapter should move as one rigid object.</p></section>
+<section><h2>02 &nbsp; Plan</h2>
+<p>The participant supplied the reader and studio brief. Codex scoped it into two paths. The authored chapter separates art and lettering. The converter handles a flat panel with a depth estimate and a manual mask. Both share input smoothing. Browser-local processing eliminates a GPU server and keeps uploaded images on the device.</p></section>
+<section><h2>03 &nbsp; Build</h2>
+<p>Codex wrote browser JavaScript, CSS, SVG, GLSL, tests and documentation. OpenAI image generation created seven assets for the original five-panel story <em>The Last Signal</em>. The character cutout guided subsequent pose generation.</p>
+<ul><li><a href="app.js">Reader</a> combines spring interpolation, calibrated tilt, scroll and four independently positioned planes.</li>
+<li><a href="core.js">Core</a> computes a smoothed depth grid and validates normalized rectangles.</li>
+<li><a href="studio.js">Shader and Studio</a> store relief and text protection in separate texture channels. Pinned areas share a shift. Edge taper reduces sampling beyond the frame.</li></ul></section>
+<section><h2>04 &nbsp; Test</h2>
+<p><a href="test-log.txt">View the local test output</a>. Six Node tests passed, covering settings round trips, malformed inputs, pointer bounds, spring recovery, unavailable sensors and a depth sanity check. Mesa compiled and linked both GLSL ES stages.</p>
+<p>Browser checks covered the reader, exploded planes, a 375-pixel layout, Studio sample, pin count, depth toggle and JSON download event. The browser selected Canvas fallback. Hardware WebGL rendering, physical gyroscope behavior and sustained frame rate remain unverified.</p></section>
+<section><h2>05 &nbsp; Review</h2>
+<p>The first inspector preview placed the outer planes close to the frame edge. Codex reduced their scale and moved dialogue inward for inspection. The first Studio sample had no text, so it was replaced with a flattened character scene and a speech bubble for a reproducible pinning test.</p>
+<p>The estimator uses contrast, saturation and composition priors. There is no learned depth inference or automatic OCR. Strong motion can expose seams. Keep the original file alongside the exported settings.</p></section>
+<section><h2>06 &nbsp; Document</h2>
+<p>The repository includes README.md for setup, AGENTS.md for contributor guidance, core.test.js and shader_check.py. Example saved settings for the built-in sample are available <a href="sample.spatial.json" download>here</a>.</p></section>
+<section><h2>07 &nbsp; Ship</h2>
+<p><a href="index.html">Open the browser release</a> or serve the repository locally with <code>python3 -m http.server 8000 --directory dist</code>. Open localhost on port 8000. The QR code in the phone menu points to the hosted version.</p></section>
+<section><h2>08 &nbsp; Automate</h2>
+<p>The supplied GitHub Actions workflow runs syntax checks and Node tests on pushes, pull requests and manual runs, then packages the static site. The test log above records the local run. A hosted CI run is a separate check.</p></section>
+<section><h2>Tools and model disclosure</h2>
+<p>Codex based on GPT-6 handled planning, implementation, review, terminal checks, browser inspection, Git commits and deployment preparation. OpenAI image generation supplied the illustrations. Its exact model version was not exposed. The shipped reader requires no model calls.</p>
+<p><a href="index.html">Return to Lumen</a></p></section>
+</article></body></html>

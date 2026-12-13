@@ -1,0 +1,16 @@
+v24.24.0
+✔ round trip (1.875824ms)
+✔ reject invalid pins and settings (0.457258ms)
+✔ pointer stays bounded (0.290257ms)
+✔ settles after suspended tab (0.405921ms)
+✔ unavailable, denied and throwing sensors (0.351529ms)
+✔ depth grows toward center of uniform field (7.150027ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 160.048912
+GLSL ES vertex and fragment shaders compiled and linked.
