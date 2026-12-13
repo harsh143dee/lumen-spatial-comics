@@ -91,7 +91,8 @@ async function sample(kind){
    for(let i=1;i<27;i++){
      g.fillStyle='#ffdf97bb';g.beginPath();g.arc(w*((i*37)%101)/101,h*(.46+.51*((i*19)%43)/43),i%4+1,0,7);g.fill()
    }
-   return stackScene([...parts,fx],['Sunset','Railing','Mira','Dialogue','Sparks'],[0,1,2,4,3])
+   const original=stackScene([...parts,fx],['Sunset','Railing','Mira','Dialogue','Sparks'],[0,1,2,4,3])
+   original.example=0;original.name='The Last Signal';Gallery.original(original);return original
  }
  if(kind)return scene
  const s=makeScene(scene.art,'signal-sample.webp');analyze(s);return s
@@ -203,7 +204,7 @@ $('file').onchange=async e=>{
 }
 function select(i){
  $('batch').hidden=stack!==0||banks[0].length<2
- indices[stack]=i;guideMargin();setTool('')
+ indices[stack]=i;Gallery.update();guideMargin();setTool('')
  $('pages').replaceChildren()
  if(banks[stack].length>1)banks[stack].forEach((s,k)=>{
    const b=document.createElement('button')
@@ -248,7 +249,7 @@ function orderControls(){
      order[from]=index;order[i]=next
      const swapped=stackScene(s.parts,s.names,order)
      Object.assign(swapped,{strength:s.strength,z:s.z,visible:s.visible})
-     swapped.engine=s.engine;swapped.name=s.name;banks[stack][0]=swapped;refreshOrder()
+     swapped.example=s.example;swapped.engine=s.engine;swapped.name=s.name;banks[stack][0]=swapped;refreshOrder()
    }
    label.append((s.z.length===5?Spatial.roles:Spatial.names)[i],select);root.append(label)
  })
@@ -410,7 +411,7 @@ $('json').onchange=async e=>{
    })
    if(stack){
      if(!Array.isArray(p.order)||p.order[0]<0||p.order.some(x=>!Number.isInteger(x))||p.order.slice().sort().join()!==s.order.slice().sort().join())throw Error()
-     banks[stack][0]=stackScene(s.parts,s.names,p.order);current().name=s.name;current().engine=s.engine
+     banks[stack][0]=stackScene(s.parts,s.names,p.order);current().name=s.name;current().engine=s.engine;current().example=s.example
    }
    Object.assign(current(),{z:p.z,strength:p.strength,edge:p.edge,detect:p.detect,edits:p.edits})
    if(!stack)reslice(s)

@@ -27,6 +27,9 @@
 <div class="actions studioActions"><button id="upload" data-icon="upload">Upload image</button>
 <button class="solid" id="viewPanel" data-icon="expand" disabled>Spatial Preview</button></div></div>
 <div id="modes"><button id="stackMode" aria-pressed="true">Pro Layer Import<span>Separated PNGs</span></button><button id="autoMode" aria-pressed="false">Legacy Panel Converter<span>Flat images · Groq Vision + WebGL</span></button></div>
+<section id="gallery" aria-label="Example panels">
+<div class="galleryHead"><strong>Example panels</strong><span id="galleryHint">Pick a scene to edit</span><button id="myLayers" hidden>My layers</button></div>
+<div id="examples"></div></section>
 <div class="guideRow"><p id="guide"></p><button id="trySample">Try Sample Panel</button></div>
 <section id="proTools" hidden>
 <div><strong id="proTitle">AI layer decomposition</strong><p id="proNote">The local preview stays available while you prepare a Pro run.</p></div>
@@ -87,4 +90,4 @@
 <p id="viewerHint"></p>
 </dialog>
 <script src="core.js"></script><script src="planes.js"></script><script src="engine.js"></script><script src="app.js"></script><script src="smooth.js"></script><script src="studio.js"></script><script src="pro.js"></script><script src="vision.js"></script>
-<script src="episodes.js"></script><script src="workbench.js"></script></body></html>
+<script src="episodes.js"></script><script src="gallery.js"></script><script src="workbench.js"></script></body></html>

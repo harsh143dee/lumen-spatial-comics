@@ -8,6 +8,8 @@ Lumen gives manhwa designers a place to set motion, protect lettering and check 
 
 ## Try the designer workflow in a minute
 
+Select an example panel in Engine. The Last Signal, Neon Run, The Last Grove, Cloud Post and Hour Thirteen have distinct artwork, dialogue and editable layers. My layers returns to your latest imported stack during this session.
+
 1. Start with **Pro Layer Import**. Move over Mira, hide FX and choose **Dramatic Pop-Out**. Toggle **Safe zones** and **Inspect layers**. Choose **+ Add Panel to Episode**.
 2. Select **Legacy Panel Converter**. Use the flattened sample or upload several images. Inspect **Show Depth Map** and add one panel or the whole strip.
 3. Open **Episode builder**, reorder the panels with the arrows and enter a title. Select **Publish & Open in Reader**.

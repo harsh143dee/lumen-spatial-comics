@@ -270,3 +270,24 @@ header #tilt:focus-visible{outline:3px solid white;outline-offset:3px}
  header .actions #tilt{padding:8px;gap:4px}
  header:has(#tilt) .actions button:not(#tilt){padding:4px}
 }
+.galleryHead{display:flex;align-items:center;gap:12px;margin:16px 0 9px}
+.galleryHead span{font-size:13px;color:#aaa6be}
+#myLayers{margin-left:auto;padding:5px 9px;color:#cbb4ff;border:1px solid #655282}
+#examples{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+#examples button{position:relative;display:block;overflow:hidden;padding:0;border:1px solid #413b55;border-radius:11px;isolation:isolate;background:#242330}
+#examples canvas{width:100%;height:clamp(88px,9vw,121px);object-fit:cover;object-position:50% 30%;transition:transform .25s}
+#examples button span{position:absolute;inset:auto 0 0;padding:28px 11px 10px;text-align:left;color:white;background:linear-gradient(transparent,#090817ed);text-shadow:0 1px 3px #000}
+#examples button[aria-pressed=true]{box-shadow:0 0 0 2px #cbb7ff}
+#examples button[aria-pressed=true]:after{content:'✓';position:absolute;top:7px;left:7px;background:#ccbaff;color:#231536;border-radius:50%;font-size:13px;line-height:21px;width:21px}
+#examples button:hover canvas{transform:scale(1.05)}
+#studio:has(#stackMode[aria-pressed=true]) #trySample{display:none}
+@media(max-width:720px){
+ #examples{grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+ #examples button{grid-column:span 2}
+ #examples button:nth-child(n+4){grid-column:span 3}
+ #examples canvas{height:78px}
+ #examples button span{padding:20px 4px 6px;text-align:center;font-size:11px}
+ .galleryHead{margin:10px 0 7px;gap:7px;font-size:13px}
+ .galleryHead span{font-size:11px}
+ #myLayers{font-size:11px;padding:4px}
+}

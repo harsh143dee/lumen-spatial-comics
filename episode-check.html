@@ -21,6 +21,13 @@ async function run(){
  test('Engine default',!$('studio').hidden&&panel().planes.length===5)
  await upload([],panel().scene.layers)
  test('five imported planes',panel().planes.length===5)
+ await wait(()=>!$('examples').lastChild.disabled)
+ for(const b of $('examples').children){
+   b.click();await wait(()=>panel().scene.name===b.textContent)
+   test('gallery '+b.textContent,panel().planes.length===5)
+ }
+ $('myLayers').click();await wait(()=>panel().scene.example===undefined)
+ test('restore user art',panel().scene.name.includes('panel0'))
  $('preset').value='20';$('preset').dispatchEvent(new Event('change'))
  $('safe').click();test('safe zone',$('frame').classList.contains('guides'));$('safe').click()
  $('add').click()
