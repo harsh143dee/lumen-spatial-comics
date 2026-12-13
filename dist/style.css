@@ -91,3 +91,9 @@ main{max-width:94%}.toolbar{padding:22px 0 15px;flex-wrap:wrap;gap:14px}.toolbar
 .grid{grid-template-columns:1fr}#preview{min-height:0;padding:10px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.exploded .layer{transform:translateX(var(--shift)) perspective(130cqw) rotateX(15deg) rotateY(48deg) scale(.46)}
+.exploded .text .content{left:28%}
+.exploded .text .balloon{left:15%;right:auto;top:34%}
+button:disabled{opacity:.45;cursor:default}
+.p1 .balloon{left:6%;top:12%}
+@media(max-width:760px){.p1 .balloon{top:8%}.p5 .fg img{left:-100%}}

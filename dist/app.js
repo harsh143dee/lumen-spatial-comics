@@ -49,7 +49,7 @@ function mode(studio){
  $('reader').hidden=studio;$('studio').hidden=!studio
  $('read').classList.toggle('selected',!studio);$('edit').classList.toggle('selected',studio)
  scrollTo(0,0)
- if(studio)startStudio()
+ if(studio){if(!motion&&!reduce)$('spatial').click();startStudio()}
 }
 $('edit').onclick=$('create').onclick=()=>mode(true)
 $('read').onclick=()=>mode(false)
