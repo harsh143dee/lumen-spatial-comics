@@ -37,7 +37,7 @@ let panels=script.map(([bg,fg,line,alt],i)=>{
  const p=Spatial.panel(parts,['bg','mid','fg','text'])
  p.classList.add('p'+(i+1))
  $('story').append(p)
- if(!i)p.insertAdjacentHTML('afterend',`<div class="hint">${icon(touch?'phone':'mouse')}${touch?'Swipe sideways':'Move your cursor'} to explore depth <span></span>${touch?'<button id="tilt">Enable tilt</button>':icon('down')+'Scroll to read'}</div>`)
+ if(!i)p.insertAdjacentHTML('afterend',`<div class="hint">${icon(touch?'phone':'mouse')}${touch?'Swipe sideways':'Move your cursor'} to explore depth <span></span>${icon('down')+'Scroll to read'}</div>`)
  const b=document.createElement('button')
  b.textContent='0'+(i+1); b.title='Panel '+(i+1);b.onclick=()=>jump(i);$('rail').append(b)
  return p
@@ -52,7 +52,7 @@ function mode(studio){
 $('edit').onclick=$('create').onclick=()=>mode(true)
 $('read').onclick=()=>mode(false)
 $('replay').onclick=()=>{if(inspect)$('inspect').click();scrollTo(0,0)}
-$('spatial').onclick=()=>{$('spatial').ariaPressed=String(motion=!motion)}
+$('spatial').onclick=()=>{$('spatial').ariaPressed=String(motion=!motion);if(!motion&&gyro)disableTilt()}
 $('spatial').ariaPressed=String(motion)
 $('inspect').onclick=()=>{
  inspect=!inspect
@@ -68,23 +68,27 @@ $('phone').onclick=()=>{show('<h2>Read on mobile</h2><img src="qr.svg" alt="QR c
 $('expand').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{show('<p>Full screen is unavailable here. Open the reader in a new browser tab.</p>')}}
 function sense(e){
  if(!Number.isFinite(e.gamma)||!Number.isFinite(e.beta))return
- origin??=[e.gamma,e.beta]
+ if(!origin){origin=[e.gamma,e.beta];$('tiltLabel').textContent='Disable Tilt';$('tilt').ariaPressed='true'}
  tx=Lumen.clamp((e.gamma-origin[0])/20);ty=Lumen.clamp((e.beta-origin[1])/20)
 }
 function disableTilt(){
  removeEventListener('deviceorientation',sense);gyro=false;tx=ty=0
- if($('tilt'))$('tilt').textContent='Enable tilt'
+ clearTimeout(tiltTimer);$('tilt').disabled=false;$('tiltLabel').textContent='Enable Tilt';$('tilt').ariaPressed='false'
 }
+let tiltTimer
 async function toggleTilt(){
+ if($('tilt').disabled)return
  if(gyro)return disableTilt()
  const fallback=()=>show('<p>No tilt data available. Drag sideways to explore depth.</p>')
- if(!await Lumen.sensor(window.DeviceOrientationEvent))return fallback()
+ $('tilt').disabled=true
+ $('tiltLabel').textContent='Hold still…'
+ if(!await Lumen.sensor(window.DeviceOrientationEvent)){disableTilt();return fallback()}
+ $('tilt').disabled=false
  gyro=true;origin=null;addEventListener('deviceorientation',sense)
  if(!motion)$('spatial').click()
- if($('tilt'))$('tilt').textContent='Disable tilt'
- setTimeout(()=>{if(gyro&&!origin){disableTilt();fallback()}},2300)
+ tiltTimer=setTimeout(()=>{if(gyro&&!origin){disableTilt();fallback()}},2300)
 }
-if($('tilt'))$('tilt').onclick=toggleTilt
+$('tilt').onclick=toggleTilt
 addEventListener('keydown',e=>{
  if(modal.open||$('reader').hidden||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return
  if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();jump(Lumen.clamp(active+(e.key==='ArrowUp'?-1:1),0,panels.length-1))}

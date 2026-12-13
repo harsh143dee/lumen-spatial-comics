@@ -250,3 +250,23 @@ nav button{font-size:12px;padding:8px 7px}
 #studio .guideRow{gap:0}
 #studio #guide{font-size:13px}
 }
+header .actions #tilt{background:#c1adff;color:#1b1039;min-height:44px;padding:10px 15px;gap:7px;font-weight:750;white-space:nowrap;box-shadow:0 2px 16px #9873ff30}
+header #tilt svg{display:block;transform:rotate(22deg);width:19px;height:21px}
+header .actions #tilt:hover{background:#d8caff}
+header .actions #tilt[aria-pressed=true]{background:#76efd0;color:#102822}
+header #tilt:focus-visible{outline:3px solid white;outline-offset:3px}
+@media(max-width:1000px){
+ header:has(#tilt) nav{position:static;transform:none}
+ header:has(#tilt) .brand em{display:none}
+}
+@media(max-width:760px){
+ header:has(#tilt){height:auto;padding:7px 3%;flex-wrap:wrap;row-gap:6px}
+ header:has(#tilt) nav{order:3;width:100%;padding:2px}
+ header:has(#tilt) nav button{flex:1;min-height:34px}
+ header .actions #tilt{font-size:13px;padding:9px 12px}
+ header:has(#tilt) .actions{gap:3px}
+}
+@media(max-width:360px){
+ header .actions #tilt{padding:8px;gap:4px}
+ header:has(#tilt) .actions button:not(#tilt){padding:4px}
+}
