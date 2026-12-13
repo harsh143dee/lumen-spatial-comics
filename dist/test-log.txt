@@ -1,16 +1,24 @@
 v24.24.0
-✔ round trip (1.875824ms)
-✔ reject invalid pins and settings (0.457258ms)
-✔ pointer stays bounded (0.290257ms)
-✔ settles after suspended tab (0.405921ms)
-✔ unavailable, denied and throwing sensors (0.351529ms)
-✔ depth grows toward center of uniform field (7.150027ms)
-ℹ tests 6
+✔ round trip (1.66107ms)
+✔ reject invalid pins and settings (0.410207ms)
+✔ pointer stays bounded (0.178648ms)
+✔ settles after suspended tab (0.287162ms)
+✔ unavailable, denied and throwing sensors (0.264418ms)
+✔ depth grows toward center of uniform field (9.638447ms)
+✔ dark subject is nearer than a bright border (6.092369ms)
+✔ model estimate keeps a hard depth edge (4.161042ms)
+✔ enclosed white balloon includes the lettering and excludes outside sky (1.828873ms)
+✔ depth slicing yields four populated layers and an opaque backing (11.946991ms)
+✔ directional fill removes a hole without changing visible pixels (2.228063ms)
+✔ manual pins override subject boxes without altering the input map (4.55788ms)
+✔ opposed layer displacement at default 0.04 UV (0.266711ms)
+✔ renderer translates separate planes, returns to rest in inspector and never warps dialogue (1.830334ms)
+ℹ tests 14
 ℹ suites 0
-ℹ pass 6
+ℹ pass 14
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 160.048912
+ℹ duration_ms 240.311011
 GLSL ES vertex and fragment shaders compiled and linked.

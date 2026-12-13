@@ -18,20 +18,21 @@ section{border-top:1px solid var(--line);margin-top:26px}code{color:#d9cfff;over
 <section><h2>01 &nbsp; Understand</h2>
 <p>A comic reader needs to read lettering while following action. Applying a different displacement to every pixel can bend letters alongside hair and clouds. The acceptance test was simple. With motion on, dialogue in the authored chapter should move as one rigid object.</p></section>
 <section><h2>02 &nbsp; Plan</h2>
-<p>The participant supplied the reader and studio brief. Codex scoped it into two paths. The authored chapter separates art and lettering. The converter handles a flat panel with a depth estimate and a manual mask. Both share input smoothing. Browser-local processing eliminates a GPU server and keeps uploaded images on the device.</p></section>
+<p>The participant supplied the reader and studio brief. Codex scoped it into two paths. The authored chapter separates art and lettering. Studio accepts a strip of flat panels or a single stack of aligned images. Both share input smoothing. Browser-local processing eliminates a GPU server and keeps uploaded images on the device.</p></section>
 <section><h2>03 &nbsp; Build</h2>
 <p>Codex wrote browser JavaScript, CSS, SVG, GLSL, tests and documentation. OpenAI image generation created seven assets for the original five-panel story <em>The Last Signal</em>. The character cutout guided subsequent pose generation.</p>
 <ul><li><a href="app.js">Reader</a> combines spring interpolation, calibrated tilt, scroll and four independently positioned planes.</li>
-<li><a href="core.js">Core</a> computes a smoothed depth grid and validates normalized rectangles.</li>
-<li><a href="studio.js">Shader and Studio</a> store relief and text protection in separate texture channels. Pinned areas share a shift. Edge taper reduces sampling beyond the frame.</li></ul></section>
+<li><a href="core.js">Core</a> handles the camera spring and validates normalized rectangles.</li>
+<li><a href="planes.js">Layer extraction</a> detects enclosed white balloons with ink, splits a filtered depth field into three art bands and fills exposed areas using directional donors. Pinned text moves on its own plane.</li>
+<li><a href="engine.js">Shared renderer</a> drives the episode, Studio and exported reader. A clamped GLSL pass adds relief only to the backing plane on supported browsers.</li></ul></section>
 <section><h2>04 &nbsp; Test</h2>
-<p><a href="test-log.txt">View the local test output</a>. Six Node tests passed, covering settings round trips, malformed inputs, pointer bounds, spring recovery, unavailable sensors and a depth sanity check. Mesa compiled and linked both GLSL ES stages.</p>
-<p>Browser checks covered the reader, exploded planes, a 375-pixel layout, Studio sample, a WebP upload, full-screen 2D and 3D comparison, motion pause, return to Studio, pin count, depth toggle and JSON download event. The browser selected Canvas fallback. Hardware WebGL rendering, physical gyroscope behavior and sustained frame rate remain unverified.</p></section>
+<p><a href="test-log.txt">View the local test output</a>. Fourteen Node tests passed, covering settings round trips, malformed inputs, pointer bounds, spring recovery, unavailable sensors depth slicing, bubble extraction, pixel fill, manual edits and independent plane motion. Mesa compiled and linked both GLSL ES stages.</p>
+<p>Browser checks covered the reader, exploded planes, a 375-pixel layout, Studio sample, a WebP upload, full-screen 2D and 3D comparison, motion pause, return to Studio, pin count, depth toggle and JSON download event. The local browser ran Depth Anything V2 on a WebP panel. It rendered four populated canvases, replayed the HTML export and opened multiple images as a strip. The browser selected Canvas fallback. Hardware WebGL rendering, physical gyroscope behavior and sustained frame rate remain unverified.</p></section>
 <section><h2>05 &nbsp; Review</h2>
 <p>The first inspector preview placed the outer planes close to the frame edge. Codex reduced their scale and moved dialogue inward for inspection. The first Studio sample had no text, so it was replaced with a flattened character scene and a speech bubble for a reproducible pinning test.</p>
-<p>The estimator uses contrast, saturation and composition priors. There is no learned depth inference or automatic OCR. Strong motion can expose seams. Keep the original file alongside the exported settings.</p></section>
+<p>Studio tries Depth Anything V2 Small (q8) in a browser worker and falls back to a border-color and perspective estimate. A contour detector isolates likely speech bubbles without OCR. The inspector exposed a split between face and coat, so percentile cuts now favor gaps in the depth histogram. Strong motion can expose seams. Keep the original file alongside the exported settings.</p></section>
 <section><h2>06 &nbsp; Document</h2>
-<p>The repository includes README.md for setup, AGENTS.md for contributor guidance, core.test.js and shader_check.py. Example saved settings for the built-in sample are available <a href="sample.spatial.json" download>here</a>.</p></section>
+<p>The repository includes README.md for setup, AGENTS.md for contributor guidance, core.test.js, planes.test.js and shader_check.py. Example saved settings for the built-in sample are available <a href="sample.spatial.json" download>here</a>.</p></section>
 <section><h2>07 &nbsp; Ship</h2>
 <p><a href="index.html">Open the browser release</a> or serve the repository locally with <code>python3 -m http.server 8000 --directory dist</code>. Open localhost on port 8000. The QR code in the phone menu points to the hosted version.</p></section>
 <section><h2>08 &nbsp; Automate</h2>

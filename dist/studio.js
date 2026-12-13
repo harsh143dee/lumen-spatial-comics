@@ -1,271 +1,476 @@
-// A compact relief renderer. The green channel stores a feathered protection mask.
-const vert=`attribute vec2 p; varying vec2 uv;
-void main(){uv=vec2(.5+p.x*.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}`
-const frag=`precision mediump float;
-varying vec2 uv;
-uniform sampler2D artwork,field;
-uniform vec2 tilt;
-uniform float depth,pop,edge,debug;
-void main(){
- vec2 m=texture2D(field,uv).rg;
- vec2 delta=tilt*.035;
- float lock=max(m.g,texture2D(field,uv-delta*pop).g);
- vec2 border=min(uv,1.-uv);
- float taper=smoothstep(0.,.001+.1*edge,min(border.x,border.y));
- vec2 displaced=uv-delta*mix((m.r-.35)*depth,pop,lock)*taper;
- vec4 color=texture2D(artwork,clamp(displaced,vec2(.001),vec2(.999)));
- gl_FragColor=mix(color,vec4(m.r,m.r,m.r,1.)+vec4(0.,0.,lock*.6,0.),debug);
-}`
-let canvas=$('gl')
-const frame=$('frame'),pins=$('pins'),statusLine=$('status')
-const config={version:1,source:'signal-sample.webp',pins:[],depth:.62,pop:.75,edge:.45}
-let renderer,loaded=false,debug=false,drawing=false,start,box,lastFrame='',generation=0
-const surface=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c}
-let art=surface(1,1),field=surface(160,160),heights
-function webgl(){
- const gl=canvas.getContext('webgl',{alpha:false})
- if(!gl)return null
- const program=gl.createProgram()
- for(const [type,source] of [[gl.VERTEX_SHADER,vert],[gl.FRAGMENT_SHADER,frag]]){
-   const shader=gl.createShader(type)
-   gl.shaderSource(shader,source);gl.compileShader(shader)
-   if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader))
-   gl.attachShader(program,shader)
+const viewer=$('viewer'),stage=$('stage'),frame=$('frame'),pins=$('pins')
+const statusLine=$('status'),progress=$('progress')
+const banks=[[],[]],indices=[0,0],episodeNodes=Array.from($('story').childNodes)
+const episodePanels=panels,originalRail=Array.from($('rail').children)
+let stack=0,tool='',debug=false,flat=false,exploded=false,auto=false,began=0,reading=null,readerIndex=-1
+let worker=null,modelBlocked=false,job=0,loading=false
+const current=()=>banks[stack][indices[stack]]
+const surface=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
+const ctx=c=>c.getContext('2d')
+const waitPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+function bitmap(data,w,h){
+ const c=surface(w,h)
+ ctx(c).putImageData(new ImageData(data,w,h),0,0)
+ return c
+}
+function grayscale(values,w,h,alpha=false){
+ const data=new Uint8ClampedArray(w*h*4)
+ for(let i=0;i<w*h;i++){
+   data[4*i]=data[4*i+1]=data[4*i+2]=values[i]
+   data[4*i+3]=alpha?values[i]:255
  }
- gl.linkProgram(program)
- if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
- gl.useProgram(program)
- gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
- gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW)
- const a=gl.getAttribLocation(program,'p')
- gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);gl.enableVertexAttribArray(a)
- const u=Object.fromEntries(['artwork','field','depth','pop','edge','tilt','debug'].map(k=>[k,gl.getUniformLocation(program,k)]))
- for(const [i,name] of ['artwork','field'].entries()){
-   gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
-   for(const t of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,t,gl.CLAMP_TO_EDGE)
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
-   gl.uniform1i(u[name],i)
- }
- return {
-   update(i,c){
-     gl.activeTexture(gl.TEXTURE0+i)
-     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c)
-   },
-   draw(x,y){
-     gl.viewport(0,0,canvas.width,canvas.height)
-     gl.uniform2f(u.tilt,x,y)
-     for(const key of ['depth','pop','edge'])gl.uniform1f(u[key],config[key])
-     gl.uniform1f(u.debug,+debug);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)
+ return bitmap(data,w,h)
+}
+function analyze(s){
+ const ratio=Math.min(1,352/Math.max(s.art.width,s.art.height))
+ const w=s.w=Math.max(1,Math.round(s.art.width*ratio)),h=s.h=Math.max(1,Math.round(s.art.height*ratio))
+ const c=surface(w,h)
+ ctx(c).drawImage(s.art,0,0,w,h)
+ s.rgb=ctx(c).getImageData(0,0,w,h).data
+ s.bubbles=Planes.bubbles(s.rgb,w,h)
+ s.base=Planes.depth(s.rgb,w,h)
+ s.engine='Local comic depth'
+ reslice(s)
+}
+function reslice(s){
+ const {art,w,h,rgb,base,edits}=s
+ const {layers,map}=Planes.slice(rgb,w,h,base,s.detect?s.bubbles:new Uint8Array(w*h),edits)
+ s.map=grayscale(map,w,h)
+ s.layers=layers.map(({alpha,holes,patch},z)=>{
+   const c=surface(art.width,art.height),g=ctx(c)
+   g.drawImage(art,0,0)
+   if(patch){
+     const fill=bitmap(patch,w,h),f=ctx(fill)
+     f.globalCompositeOperation='destination-in'
+     f.drawImage(grayscale(holes,w,h,true),0,0)
+     g.drawImage(fill,0,0,c.width,c.height)
    }
+   if(z){
+     g.globalCompositeOperation='destination-in'
+     g.drawImage(grayscale(alpha,w,h,true),0,0,c.width,c.height)
+   }
+   return c
+ })
+ compose(s)
+}
+function compose(s){
+ const gpu=s.panel?.querySelector('.layer canvas+canvas')
+ const previous=s.panel
+ s.panel=Spatial.panel(s.layers);s.panel.classList.add('created')
+ s.panel.scene=s;s.panel.style.aspectRatio=s.art.width+'/'+s.art.height
+ if(s.shader&&gpu){
+   s.shader.update(0,s.layers[0]);s.shader.update(1,s.map);s.shader.last=''
+   s.panel.planes[0].append(gpu)
+ }else if(s.map&&s.index<4)attachShader(s)
+ if(reading?.includes(s)&&!$('reader').hidden){
+   const index=reading.indexOf(s);panels[index]=s.panel
+   s.panel.classList.toggle('exploded',inspect);previous.replaceWith(s.panel)
  }
 }
+function makeScene(art,name,index=0){
+ return {name,art,index,z:[...Planes.zDefault],strength:.04,edge:.45,detect:true,edits:[]}
+}
+async function imageCanvas(src,limit=1400){
+ const img=new Image()
+ img.src=src;await img.decode()
+ const scale=Math.min(1,limit/Math.max(img.width,img.height))
+ const c=surface(Math.max(1,Math.round(img.width*scale)),Math.max(1,Math.round(img.height*scale)))
+ ctx(c).drawImage(img,0,0,c.width,c.height)
+ return c
+}
+function stackScene(parts,names,order){
+ const {width:w,height:h}=parts[order[0]]
+ const art=surface(w,h),s=makeScene(art,names.join(' + '))
+ s.parts=parts;s.names=names;s.order=order;s.engine='Layer Stack'
+ s.layers=order.map((i,z)=>{
+   const c=surface(w,h),g=ctx(c)
+   if(!z){g.fillStyle='#141322';g.fillRect(0,0,w,h)}
+   if(i>=0)g.drawImage(parts[i],0,0,w,h)
+   ctx(art).drawImage(c,0,0)
+   return c
+ })
+ compose(s);return s
+}
+async function sample(kind){
+ const bg=await imageCanvas('sunset.webp'),hero=await imageCanvas('mira.webp')
+ const w=bg.width,h=bg.height,parts=[bg,...Array.from({length:3},()=>surface(w,h))]
+ const rail=ctx(parts[1]);rail.fillStyle='#1b1930';rail.fillRect(0,h*.78,w,12)
+ for(let i=0;i<5;i++)rail.fillRect((i+.5)*w/5,h*.78,12,h*.22)
+ ctx(parts[2]).drawImage(hero,w*.41,h*.1,h,h)
+ const g=ctx(parts[3])
+ g.beginPath();g.ellipse(w*.225,h*.25,w*.142,h*.113,0,0,Math.PI*2)
+ g.fillStyle='#fffefa';g.fill();g.strokeStyle='#201429';g.lineWidth=4;g.stroke()
+ g.fillStyle='#201429';g.font='italic bold '+Math.round(w*.027)+'px Arial';g.textAlign='center'
+ g.fillText('Dad… can you',w*.225,h*.24);g.fillText('hear me?',w*.225,h*.29)
+ const scene=stackScene(parts,['Sunset','Railing','Mira','Dialogue'],[0,1,2,3])
+ if(kind)return scene
+ const s=makeScene(scene.art,'signal-sample.webp');analyze(s);return s
+}
+function modelDepth(s){
+ if(modelBlocked||typeof Worker==='undefined')return Promise.resolve(null)
+ return new Promise(resolve=>{
+   const id=++job
+   const finish=map=>{
+     clearTimeout(timer)
+     if(!map){worker?.terminate();worker=null;modelBlocked=true}
+     resolve(map)
+   }
+   const timer=setTimeout(()=>finish(null),22000)
+   try{
+     worker??=new Worker('depth-worker.js',{type:'module'})
+     worker.onerror=e=>{e.preventDefault();finish(null)}
+     worker.onmessage=({data})=>{
+       if(data.percent!==undefined){progress.value=data.percent;return}
+       if(data.id===id)finish(data.map)
+     }
+     worker.postMessage({id,pixels:s.rgb,w:s.w,h:s.h})
+   }catch{finish(null)}
+ })
+}
+let queue=Promise.resolve()
+function improve(list){
+ queue=queue.then(async()=>{
+   for(const s of list){
+     if(!banks[0].includes(s))continue
+     s.pending=true
+     if(s===current())refreshStatus()
+     const map=await modelDepth(s)
+     s.pending=false
+     if(!banks[0].includes(s))continue
+     if(map){
+       s.base=Planes.depth(s.rgb,s.w,s.h,map);s.engine='AI depth · Depth Anything V2';reslice(s)
+     }else s.engine='Local comic depth · AI unavailable'
+     if(s===current()){mount();refreshStatus()}
+   }
+ })
+}
+function refreshStatus(){
+ const s=current()
+ progress.hidden=!s?.pending
+ if(!s)return
+ if(s.pending){progress.removeAttribute('value');statusLine.textContent='Estimating 3D depth… Local preview ready · '+s.name;return}
+ const count=s.edits.filter(e=>e.kind==='pin').length
+ statusLine.textContent=s.engine+(s.map?(s.shader?' · WebGL':' · Canvas'):'')+' · '+s.name+(count?' · '+count+' pinned':'')
+}
+async function choose(kind){
+ if(loading)return
+ stack=kind;debug=flat=exploded=false;setTool('')
+ $('autoMode').ariaPressed=String(!kind);$('stackMode').ariaPressed=String(!!kind)
+ $('guide').textContent=kind?'Choose 2–4 aligned images together. Use transparent PNG or WebP above the background. Change the order below.':'Choose one or more flat comics. Each image becomes a separate spatial panel.'
+ $('upload').lastChild.textContent=kind?'Upload layers':'Upload images'
+ $('refine').hidden=$('map').hidden=!!kind
+ if(!current()){
+   busy(true)
+   try{banks[kind]=[await sample(kind)];if(!kind)improve(banks[0])}
+   catch{statusLine.textContent='Sample unavailable. Upload a panel to begin.';return}
+   finally{busy(false)}
+ }
+ select(indices[kind])
+}
+function busy(value){
+ loading=value
+ for(const id of ['autoMode','stackMode','upload','viewPanel','send','portable','save','load','subject','pin','detect','map','explode'])$(id).disabled=value
+ $('undo').disabled=value||!current()?.edits.length
+}
+function startStudio(){choose(stack)}
+$('autoMode').onclick=()=>choose(0)
+$('stackMode').onclick=()=>choose(1)
+$('upload').onclick=()=>$('file').click()
+$('file').onchange=async e=>{
+ const files=Array.from(e.target.files);e.target.value=''
+ if(!files.length)return
+ if(stack&&(files.length<2||files.length>4)){statusLine.textContent='Select 2 to 4 layers together.';return}
+ if(files.length>10||files.some(f=>!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>20000000)){
+   statusLine.textContent='Choose up to 10 JPEG, PNG or WebP images, 20 MB each.';return
+ }
+ busy(true)
+ try{
+   const images=[],names=files.map(f=>f.name)
+   for(const f of files){
+     statusLine.textContent='Preparing '+f.name+'…'
+     const url=URL.createObjectURL(f)
+     try{images.push(await imageCanvas(url,files.length>4?900:1400))}finally{URL.revokeObjectURL(url)}
+   }
+   const next=[]
+   if(stack){
+     const order=files.length===2?[0,-1,1,-1]:files.length===3?[0,1,2,-1]:[0,1,2,3]
+     next.push(stackScene(images,names,order))
+   }else for(const [i,img] of images.entries()){
+     const g=ctx(img);g.globalCompositeOperation='destination-over';g.fillStyle='#fff';g.fillRect(0,0,img.width,img.height)
+     const s=makeScene(img,names[i],i);analyze(s);next.push(s)
+     await waitPaint()
+   }
+   banks[stack]=next;debug=flat=exploded=false;select(0)
+   if(!stack)improve(next)
+ }catch{statusLine.textContent='Unable to decode these images. Try a smaller JPEG, PNG or WebP.'}
+ finally{busy(false)}
+}
+function select(i){
+ indices[stack]=i;setTool('')
+ $('pages').replaceChildren()
+ if(banks[stack].length>1)banks[stack].forEach((s,k)=>{
+   const b=document.createElement('button')
+   b.textContent='Panel '+(k+1);b.ariaPressed=String(i===k);b.title=s.name;b.onclick=()=>select(k);$('pages').append(b)
+ })
+ controls(current(),$('controls'));orderControls();mount();refreshStatus()
+}
+function controls(s,root){
+ root.replaceChildren()
+ function slider(title,min,max,value,fn,suffix=''){
+   const label=document.createElement('label'),input=document.createElement('input'),out=document.createElement('output')
+   input.type='range';input.min=min;input.max=max;input.value=value;input.setAttribute('aria-label',title)
+   const format=()=>suffix==='UV'?(+input.value/1000).toFixed(3)+' UV':input.value+suffix
+   input.oninput=()=>{fn(+input.value);out.value=format()}
+   out.value=format();label.append(title,out,input);root.append(label)
+ }
+ slider('Parallax strength',0,80,Math.round(s.strength*1000),v=>s.strength=v/1000,'UV')
+ Spatial.names.forEach((n,i)=>slider(n,-40,70,s.z[i],v=>s.z[i]=v,' px'))
+ if(s.shader)slider('Edge clamp',0,100,Math.round(s.edge*100),v=>s.edge=v/100,'%')
+}
+function orderControls(){
+ const root=$('order'),s=current();root.replaceChildren()
+ if(!stack)return
+ root.innerHTML='<hr><h3>Layer order</h3>'
+ s.order.forEach((index,i)=>{
+   const select=document.createElement('select'),label=document.createElement('label')
+   select.setAttribute('aria-label',Spatial.names[i]+' image')
+   if(index===-1)select.add(new Option("Empty","-1"))
+   s.names.forEach((name,k)=>select.add(new Option(name,String(k))))
+   select.value=index
+   select.onchange=()=>{
+     const next=+select.value,order=s.order.slice(),from=order.indexOf(next)
+     if(next===-1||from===0&&index===-1){select.value=index;return}
+     order[from]=index;order[i]=next
+     const swapped=stackScene(s.parts,s.names,order)
+     Object.assign(swapped,{strength:s.strength,z:s.z})
+     banks[1][0]=swapped;refreshOrder()
+   }
+   label.append(Spatial.names[i],select);root.append(label)
+ })
+ function refreshOrder(){select(0)}
+}
 function resizeFrame(){
- const ratio=art.width/art.height
- const expanded=viewer.open
- const w=expanded?stage.clientWidth*.94:$('preview').clientWidth-42
- const h=expanded?stage.clientHeight*.94:innerHeight*.72
+ const s=current();if(!s)return
+ const ratio=exploded?1.55:s.art.width/s.art.height
+ const w=viewer.open?stage.clientWidth*.96:$('preview').clientWidth-34
+ const h=viewer.open?stage.clientHeight*.94:innerHeight*.69
  frame.style.width=Math.max(1,Math.min(w,h*ratio))+'px'
  frame.style.aspectRatio=ratio
 }
 addEventListener('resize',resizeFrame)
-function rebuild(){
- const ctx=field.getContext('2d'),im=ctx.createImageData(160,160)
- heights.forEach((v,i)=>{
-   const x=(i%160+.5)/160,y=(Math.floor(i/160)+.5)/160
-   let mask=0
-   for(const [l,t,w,h] of config.pins){
-     const d=Math.max(l-x,x-l-w,t-y,y-t-h)
-     mask=Math.max(mask,Lumen.clamp(1-d*22,0,1))
-   }
-   im.data.set([v,mask*255,v,255],4*i)
- })
- ctx.putImageData(im,0,0);renderer?.update(1,field);lastFrame=''
- $('undo').disabled=!config.pins.length
- statusLine.textContent=(renderer?'WebGL':'Canvas fallback')+' · '+config.pins.length+' pinned · '+config.source
+new ResizeObserver(resizeFrame).observe(stage)
+function mount(){
+ const s=current();if(!s||!$('reader').hidden)return
+ const showFlat=viewer.open&&flat,showMap=!viewer.open&&debug
+ s.panel.classList.toggle('exploded',exploded)
+ s.panel.classList.toggle('locked',!!tool)
+ $('mount').replaceChildren(showFlat?s.art:showMap?s.map:s.panel)
+ $('explode').ariaPressed=$('viewInspect').ariaPressed=String(exploded)
+ $('map').ariaPressed=String(debug);$('detect').ariaPressed=String(s.detect)
+ $('undo').disabled=!s.edits.length
+ $('original').ariaPressed=String(showFlat);$('relief').ariaPressed=String(!showFlat&&!exploded)
+ $('orbit').disabled=showFlat||exploded
+ $('orbit').ariaPressed=String(auto&&!showFlat&&!exploded)
+ $('orbit').textContent=auto&&!showFlat&&!exploded?'Pause motion':'Auto motion'
+ $('viewerHint').textContent=showFlat?'Original · No depth effects':exploded?'Four independent planes':auto?'Drag to take control.':'Move your pointer or drag to explore depth.'
+ resizeFrame()
 }
-function drawStudio(x,y){
- if(!loaded)return
- if(viewer.open){
-   if(flat)return
-   if(auto){
-     const phase=(performance.now()-began)*.0011
-     x=.86*Math.sin(phase);y=.52*Math.sin(phase*.73)
-   }else if(!gyro){
-     x=Lumen.spring(px,targetX,1/60);y=Lumen.spring(py,targetY,1/60)
-   }
-   const amount=Math.max(config.depth,config.pins.length?config.pop:0)
-   frame.style.transform='perspective(1400px) rotateY('+(x*6*amount)+'deg) rotateX('+(-y*5*amount)+'deg)'
+const viewerCamera=Spatial.camera()
+function drawStudio(x,y,now,dt){
+ const s=current()
+ if(!s||!s.panel.isConnected)return
+ if(viewer.open&&auto){
+   const t=(now-began)*.0012
+   ;[x,y]=viewerCamera(Math.sin(t),Math.sin(.73*t)*.65,dt)
  }
- if(drawing)x=y=0
- const key=[x.toFixed(3),y.toFixed(3),debug].join()
- if(lastFrame===key)return
- lastFrame=key
- if(renderer)return renderer.draw(x,y)
- const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height
- if(debug){ctx.drawImage(field,0,0,w,h);return}
- // Software fallback uses a low-resolution mesh of translated tiles.
- ctx.drawImage(art,0,0,w,h)
- const data=field.getContext('2d').getImageData(0,0,160,160).data
- for(let j=0;j<40;j++)for(let i=0;i<40;i++){
-   const k=((4*j+2)*160+4*i+2)*4,m=data[k+1]/255
-   const d=.035*((data[k]/255-.35)*config.depth*(1-m)+m*config.pop)*Math.min(1,Math.min(i,j,39-i,39-j)/(1+config.edge*4))
-   ctx.drawImage(art,w*Lumen.clamp(i/40-x*d,0,.975),h*Lumen.clamp(j/40-y*d,0,.975),w/40,h/40,w*i/40,h*j/40,w/40+.5,h/40+.5)
- }
+ Spatial.render(s.panel,x,y,Spatial.offset(s.panel.getBoundingClientRect()),motion||viewer.open&&auto)
 }
-async function openArt(src,name){
- const id=++generation
- $('viewPanel').disabled=true
- try{
-   const img=new Image();img.src=src;await img.decode()
-   if(id!==generation)return
-   const scale=Math.min(1,1800/Math.max(img.width,img.height))
-   const temp=surface(Math.max(1,Math.round(img.width*scale)),Math.max(1,Math.round(img.height*scale)))
-   temp.getContext('2d').drawImage(img,0,0,temp.width,temp.height)
-   if(src==='sunset.webp'){
-     const character=new Image();character.src='mira.webp';await character.decode()
-     if(id!==generation)return
-     const brush=temp.getContext('2d')
-     brush.drawImage(character,640,104,1040,1040)
-     brush.beginPath();brush.ellipse(343,250,218,116,0,0,Math.PI*2)
-     brush.fillStyle='#fffefa';brush.fill()
-     brush.strokeStyle='#201429';brush.lineWidth=4;brush.stroke()
-     brush.fillStyle='#201429';brush.font='italic bold 42px Arial';brush.textAlign='center'
-     brush.fillText('Dad… can you',343,242);brush.fillText('hear me?',343,291)
-   }
-   const ctx=field.getContext('2d',{willReadFrequently:true})
-   ctx.clearRect(0,0,160,160);ctx.drawImage(temp,0,0,160,160)
-   heights=Lumen.estimate(ctx.getImageData(0,0,160,160).data,160,160)
-   art=temp;canvas.width=art.width;canvas.height=art.height
-   config.source=name;config.pins=[]
-   setDrawing(false);resizeFrame();renderer?.update(0,art);rebuild();loaded=true;$('viewPanel').disabled=false
- }catch{statusLine.textContent='Cannot read this image. Choose a JPEG, PNG or WebP.'}
- finally{if(id===generation)$('viewPanel').disabled=!loaded;if(src.startsWith('blob:'))URL.revokeObjectURL(src)}
+$('map').onclick=()=>{debug=!debug;exploded=false;setTool('');mount()}
+$('explode').onclick=$('viewInspect').onclick=()=>{
+ exploded=!exploded;flat=debug=false;setTool('');mount()
 }
-function startStudio(){
- if(renderer===undefined){
-   try{renderer=webgl()}catch{
-     const fresh=canvas.cloneNode(false);canvas.replaceWith(fresh);canvas=fresh;renderer=null
-   }
- }
- if(!loaded)openArt('sunset.webp','signal-sample.webp')
- else resizeFrame()
+$('viewPanel').onclick=()=>{
+ setTool('');flat=exploded=false;auto=motion&&!gyro;began=performance.now()
+ $('panelName').textContent=current().name;stage.append(frame)
+ viewer.showModal();document.body.classList.add('viewing');mount()
 }
-for(const k of ['depth','pop','edge']){
- const el=$(k)
- el.oninput=()=>{config[k]=+el.value/100;el.previousElementSibling.value=el.value+'%';lastFrame=''}
- el.oninput()
+$('leaveViewer').onclick=()=>viewer.close()
+viewer.onclose=()=>{
+ $('preview').append(frame);document.body.classList.remove('viewing')
+ flat=auto=exploded=false;mount()
 }
-$('upload').onclick=()=>$('file').click()
-$('file').onchange=e=>{
- const f=e.target.files[0];e.target.value=''
- if(!f)return
- if(!['image/png','image/webp','image/jpeg'].includes(f.type)||f.size>20000000){statusLine.textContent='Select a JPEG, PNG or WebP under 20 MB.';return}
- openArt(URL.createObjectURL(f),f.name)
+$('original').onclick=()=>{flat=true;exploded=false;mount()}
+$('relief').onclick=()=>{flat=exploded=false;mount()}
+$('orbit').onclick=()=>{auto=!auto;began=performance.now();mount()}
+stage.onpointerdown=e=>{auto=false;stage.setPointerCapture(e.pointerId);mount()}
+let start=null
+function setTool(value){
+ tool=value;start=null;pins.replaceChildren()
+ pins.classList.toggle('drawing',!!tool)
+ for(const id of ['pin','subject'])$(id).ariaPressed=String(id===tool)
+ $('tip').textContent=tool?'Drag a box over the '+(tool==='pin'?'dialogue.':'character.'):'Choose a tool, then drag over the subject or dialogue.'
 }
-$('map').onclick=()=>{
- debug=!debug;$('map').textContent=debug?'Show artwork':'Show depth map'
+for(const id of ['pin','subject'])$(id).onclick=()=>{
+ exploded=false;setTool(tool===id?'':id);mount()
 }
-function setDrawing(on){
- drawing=on;start=null;pins.replaceChildren()
- pins.classList.toggle('drawing',on);$('pin').textContent=on?'Cancel':'Pin area'
- if(on)config.pins.forEach(b=>outline(b))
-}
-function outline([x,y,w,h]){
- const el=document.createElement('div')
- Object.assign(el.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'})
- pins.append(el)
-}
-$('pin').onclick=()=>{if(loaded)setDrawing(!drawing)}
-$('undo').onclick=()=>{setDrawing(false);config.pins.pop();rebuild()}
 function point(e){
  const r=pins.getBoundingClientRect()
  return [Lumen.clamp((e.clientX-r.left)/r.width,0,1),Lumen.clamp((e.clientY-r.top)/r.height,0,1)]
 }
-pins.onpointerdown=e=>{if(!drawing)return;pins.setPointerCapture(e.pointerId);start=point(e);box=null}
+pins.onpointerdown=e=>{
+ if(!tool)return
+ pins.setPointerCapture(e.pointerId);start=point(e);pins.replaceChildren(document.createElement('div'))
+}
+function rectangle(e){
+ const [x,y]=point(e),[a,b]=start
+ return [Math.min(a,x),Math.min(b,y),Math.abs(a-x),Math.abs(b-y)]
+}
 pins.onpointermove=e=>{
  if(!start)return
- const [x,y]=point(e),[a,b]=start
- if(box)pins.lastChild.remove()
- box=[Math.min(a,x),Math.min(b,y),Math.abs(a-x),Math.abs(b-y)]
- outline(box)
+ const [x,y,w,h]=rectangle(e)
+ Object.assign(pins.firstChild.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'})
 }
-pins.onpointercancel=()=>setDrawing(false)
+pins.onpointercancel=()=>{setTool('');mount()}
+function refine(){
+ const s=current(),t=performance.now()
+ setTool('');reslice(s);mount();refreshStatus()
+ $('tip').textContent='Layers updated in '+Math.round(performance.now()-t)+' ms · '+s.edits.length+' manual edits'
+}
 pins.onpointerup=e=>{
  if(!start)return
- pins.onpointermove(e)
- if(box[2]>.01&&box[3]>.01&&config.pins.length<24)config.pins.push(box)
- setDrawing(false);rebuild()
+ const rect=rectangle(e)
+ if(rect[2]>.005&&rect[3]>.005&&current().edits.length<48)current().edits.push({kind:tool,rect})
+ refine()
+}
+$('undo').onclick=()=>{current().edits.pop();refine()}
+$('detect').onclick=()=>{current().detect=!current().detect;refine()}
+
+// The Reader mounts the actual same DOM planes. Returning to Studio moves
+// the active scene back to its editing surface, preserving pins and settings.
+function restoreReader(){
+ if(inspect)$('inspect').click()
+ $('readerTools').hidden=!reading
+ $('reader').classList.toggle('custom',!!reading)
+ document.querySelector('#reader .toolbar small').textContent=reading?'STUDIO READER':'EPISODE 01'
+ document.querySelector('#reader h1').textContent=reading?'Your spatial strip':'The Last Signal'
+ document.querySelector('.end small').textContent=reading?'END OF STRIP':'END OF EPISODE 01'
+ document.querySelector('.end h1').textContent=reading?'Your spatial strip':'The Last Signal'
+ if(!reading){
+   panels=episodePanels;$('story').replaceChildren(...episodeNodes);$('rail').replaceChildren(...originalRail)
+   return
+ }
+ panels=reading.map(s=>{
+   s.panel.classList.remove('exploded','locked')
+   return s.panel
+ })
+ $('story').replaceChildren(...panels)
+ $('rail').replaceChildren(...panels.map((_,i)=>{
+   const b=document.createElement('button');b.textContent=String(i+1).padStart(2,'0');b.onclick=()=>jump(i);return b
+ }))
+ active=0;readerIndex=-1;syncReader()
+}
+function syncReader(){
+ if(reading&&readerIndex!==active){readerIndex=active;controls(reading[active],$('readerDepth'))}
+}
+$('send').onclick=()=>{setTool('');reading=banks[stack];mode(false)}
+$('episode').onclick=()=>{reading=null;restoreReader();scrollTo(0,0)}
+function download(name,data,type){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 $('save').onclick=()=>{
- if(!loaded)return
- const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([JSON.stringify(config,null,2)],{type:'application/json'}))
- a.download='lumen.spatial.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+ const {name,z,strength,edge,edits,detect,order}=current()
+ download('lumen.spatial.json',JSON.stringify({version:2,name,z,strength,edge,edits,detect,order},null,2),'application/json')
 }
 $('load').onclick=()=>$('json').click()
 $('json').onchange=async e=>{
  const f=e.target.files[0];e.target.value=''
- if(!f||!loaded)return
+ if(!f)return
  try{
    if(f.size>64000)throw Error()
-   const p=Lumen.parse(await f.text())
-   if(p.source!==config.source){statusLine.textContent='Open the original image first. The filename must match.';return}
-   for(const k of ['depth','pop','edge']){$(k).value=p[k]*100;$(k).oninput()}
-   config.pins=p.pins;setDrawing(false);rebuild()
- }catch{statusLine.textContent='Invalid spatial settings. Choose a Lumen .spatial.json file.'}
+   const text=await f.text(),s=current()
+   let p=JSON.parse(text)
+   if(p.version===1){
+     const old=Lumen.parse(text)
+     p={version:2,name:old.source,strength:old.depth*.065,edge:old.edge,z:[-40,-12,42,old.pop*70],detect:true,edits:old.pins.map(rect=>({kind:'pin',rect}))}
+   }
+   if(p.name!==s.name){statusLine.textContent='Reopen the same source images in the same order first.';return}
+   const valid=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max
+   if(p.version!==2||!Array.isArray(p.z)||p.z.length!==4||!p.z.every(v=>valid(v,-40,70))||
+     !valid(p.strength,0,.08)||!valid(p.edge,0,1)||typeof p.detect!=='boolean'||!Array.isArray(p.edits)||p.edits.length>48)throw Error()
+   p.edits.forEach(({kind,rect})=>{
+     if(!['pin','subject'].includes(kind))throw Error()
+     Lumen.parse(JSON.stringify({version:1,source:s.name,depth:0,edge:0,pop:0,pins:[rect]}))
+   })
+   if(stack){
+     if(!Array.isArray(p.order)||p.order[0]<0||p.order.some(x=>!Number.isInteger(x))||p.order.slice().sort().join()!==s.order.slice().sort().join())throw Error()
+     banks[stack][0]=stackScene(s.parts,s.names,p.order)
+   }
+   Object.assign(current(),{z:p.z,strength:p.strength,edge:p.edge,detect:p.detect,edits:p.edits})
+   if(!stack)reslice(s)
+   select(indices[stack])
+ }catch{statusLine.textContent='Invalid settings. Choose a Lumen .spatial.json file.'}
 }
 
-// Move the live renderer to the viewer so edits and pins remain in sync.
-const viewer=$('viewer'),stage=$('stage'),px={x:0,v:0},py={x:0,v:0}
-let flat=false,auto=false,began=0,priorDebug=false,targetX=0,targetY=0
-function updateView(){
- $('original').ariaPressed=String(flat)
- $('relief').ariaPressed=String(!flat)
- $('orbit').disabled=flat
- $('orbit').ariaPressed=String(auto&&!flat)
- $('orbit').textContent=auto&&!flat?'Pause motion':'Auto motion'
- $('viewerHint').textContent=flat?'Original image · No depth effects':auto?'Drag on the panel to take control.':gyro?'Tilt your device to explore depth.':'Move your pointer or drag to explore depth.'
- canvas.style.display=flat?'none':'block'
- art.style.display=flat?'block':'none'
- if(flat)frame.style.transform='none'
- lastFrame=''
+// Portable export serializes only raster planes, numeric settings and the same
+// camera/renderer used above. No model downloads are needed to replay a strip.
+async function playStrip(data){
+ const story=document.getElementById('strip'),inspect=document.getElementById('inspect')
+ let tx=0,ty=0,last=0,enabled=!matchMedia('(prefers-reduced-motion: reduce)').matches,gyro=false,origin
+ const camera=Spatial.camera()
+ function read(url){
+   const img=new Image();img.src=url
+   return img.decode().then(()=>{
+     const c=document.createElement('canvas');c.width=img.width;c.height=img.height
+     c.getContext('2d').drawImage(img,0,0);return c
+   })
+ }
+ for(const [index,s] of data.entries()){
+   s.layers=await Promise.all(s.layers.map(read));if(s.map)s.map=await read(s.map)
+   const p=s.panel=Spatial.panel(s.layers);p.scene=s;p.classList.add('created')
+   p.style.aspectRatio=s.layers[0].width+'/'+s.layers[0].height
+   story.append(p);if(index<4)attachShader(s)
+ }
+ inspect.onclick=()=>{inspect.ariaPressed=String(inspect.ariaPressed!=='true');for(const s of data)s.panel.classList.toggle('exploded',inspect.ariaPressed==='true')}
+ const move=document.getElementById('move')
+ move.ariaPressed=String(enabled);move.onclick=()=>{move.ariaPressed=String(enabled=!enabled)}
+ onpointermove=e=>{if(!gyro){tx=e.clientX/innerWidth*2-1;ty=e.clientY/innerHeight*2-1}}
+ const tilt=document.getElementById('tilt')
+ tilt.onclick=async()=>{
+   if(gyro){gyro=false;tilt.textContent='Tilt';return}
+   if(!(await Lumen.sensor(window.DeviceOrientationEvent))){tilt.textContent='Drag instead';return}
+   origin=null;gyro=true;tilt.textContent='Tilt on';enabled=true;move.ariaPressed='true'
+   setTimeout(()=>{if(gyro&&!origin){gyro=false;tilt.textContent='Drag instead'}},2400)
+ }
+ addEventListener('deviceorientation',e=>{
+   if(!gyro||!Number.isFinite(e.gamma)||!Number.isFinite(e.beta))return
+   origin??=[e.gamma,e.beta];tx=Lumen.clamp((e.gamma-origin[0])/20);ty=Lumen.clamp((e.beta-origin[1])/20)
+ })
+ function tick(now){
+   const [x,y]=camera(tx,ty,(now-last)/1000);last=now
+   for(const {panel} of data){
+     const rect=panel.getBoundingClientRect()
+     if(rect.bottom>=0&&rect.top<innerHeight)Spatial.render(panel,x,y,Spatial.offset(rect),enabled)
+   }
+   requestAnimationFrame(tick)
+ }
+ requestAnimationFrame(tick)
 }
-$('viewPanel').onclick=()=>{
- if(!loaded)return
- priorDebug=debug;debug=false;setDrawing(false)
- $('panelName').textContent=config.source
- stage.append(frame);frame.append(art)
- art.setAttribute('aria-label','Original panel')
- canvas.setAttribute('aria-label','Spatial panel')
- flat=false;auto=!reduce&&!gyro;began=performance.now()
- px.x=py.x=px.v=py.v=targetX=targetY=0
- viewer.showModal();document.body.classList.add('viewing')
- updateView();resizeFrame();drawStudio(0,0)
+async function exportHTML(list){
+ const resources=await Promise.all(['style.css','core.js','planes.js','engine.js'].map(async path=>{
+   const response=await fetch(path)
+   if(!response.ok)throw Error('Reader assets unavailable')
+   return response.text()
+ }))
+ const css=resources.shift()
+ const data=list.map(({z,strength,edge,layers,map})=>({z,strength,edge,layers:layers.map(c=>c.toDataURL()),map:map?.toDataURL()}))
+ return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lumen · Spatial strip</title><style>'+css+' header button{font-size:12px;padding:8px}main{padding:20px 0}button[aria-pressed=true]{background:#453b66}</style><header><b>Lumen</b><button id="move">Motion</button><button id="tilt">Tilt</button><button id="inspect">Inspect layers</button></header><main id="strip"></main><script>'+resources.join('\n;\n')+'\n;('+playStrip.toString()+')('+JSON.stringify(data)+')</script></html>'
 }
-$('leaveViewer').onclick=()=>viewer.close()
-viewer.onclose=()=>{
- art.remove();canvas.style.display='block';frame.style.transform=''
- $('preview').append(frame);document.body.classList.remove('viewing')
- debug=priorDebug;lastFrame='';resizeFrame()
+$('portable').onclick=async()=>{
+ $('portable').disabled=true
+ try{download('Lumen-reader.html',await exportHTML(banks[stack]),'text/html')}
+ catch{statusLine.textContent='Export failed. Try a shorter strip from the hosted Studio.'}
+ finally{$('portable').disabled=false}
 }
-$('original').onclick=()=>{flat=true;updateView()}
-$('relief').onclick=()=>{flat=false;updateView()}
-$('orbit').onclick=()=>{
- auto=!auto;began=performance.now()
- targetX=targetY=px.x=py.x=px.v=py.v=0;updateView()
-}
-function followPanel(e){
- if(flat||gyro||auto)return
- const r=stage.getBoundingClientRect()
- targetX=Lumen.clamp(2*(e.clientX-r.left)/r.width-1)
- targetY=Lumen.clamp(2*(e.clientY-r.top)/r.height-1)
-}
-stage.onpointerdown=e=>{
- if(flat)return
- stage.setPointerCapture(e.pointerId)
- if(auto){auto=false;updateView()}
- followPanel(e)
-}
-stage.onpointermove=followPanel
-stage.onpointerleave=()=>{targetX=targetY=0}
-new ResizeObserver(()=>{if(viewer.open)resizeFrame()}).observe(stage)
+requestAnimationFrame(animate)

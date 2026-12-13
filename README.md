@@ -10,7 +10,7 @@ Moving a panel can bend the very words a reader is trying to follow. Lumen treat
 
 1. Move over the sunset, then press **M** twice to compare motion off and on.
 2. Press **I** to inspect four planes. Press **I** again and use the arrow keys or scroll to follow the radio signal.
-3. Open **Studio**. Choose **Pin area** and draw around the white speech balloon. Select **Show depth map**. Move the pop-out slider and return to the artwork.
+3. Open **Studio**. Choose **Pin bubble** and draw around the white speech balloon. Select **Depth view**, then return to the artwork. Change Subject depth, inspect layers and choose **View in Main Reader**.
 4. Export settings. Undo the pin, then import the file to restore it. For your own PNG, JPEG or WebP (up to 20 MB), reopen the matching image before import.
 
 ## Run locally
@@ -29,23 +29,20 @@ Open http://localhost:8000/ in a modern browser. Windows users can substitute py
 
 Use Node 22 or newer. Optional on Linux with Mesa EGL and GLESv2, run `python3 shader_check.py` to compile and link the shader pair. See [AGENTS.md](AGENTS.md) for maintenance instructions. The GitHub Actions workflow checks JavaScript and packages the dist folder.
 
-## How it works
+## Studio workflow
 
-- **dist/app.js** combines pointer, calibrated orientation and scroll. A damped spring bounds elapsed time after a tab resumes. Visible panels move on four separate composited planes. Dialogue uses DOM text. The inspector uses perspective transforms.
-- **dist/core.js** contains the pure motion, permission, manifest and depth functions. Studio estimates depth on a 160 × 160 grid from local contrast, color saturation and a center/bottom prior, then smooths it.
-- **dist/studio.js** packs depth and a feathered text mask into a texture. The GLSL shader shifts protected areas together and tapers displacement near the edge. A 40 × 40 software tile renderer covers browsers without WebGL.
-- **dist/evidence.html** records scope, decisions, tests and limitations. [Test log](dist/test-log.txt) is from local execution.
+- **Auto-Spatial** accepts up to 10 flat images. Each becomes one panel. A local estimate appears first. A dedicated worker tries Depth Anything V2 Small q8 with Transformers.js and WASM. It fetches runtime assets from jsDelivr and model assets from Hugging Face. Image data stays on your device. If the request fails or exceeds 22 seconds per job, the local estimate remains usable.
+- **Layer Stack** accepts 2–4 images for one panel. For two images use background and subject. For three use background, midground and subject. A fourth image supplies dialogue. Upper layers should have transparent areas. Use matching dimensions and adjust the assignments in Layer order.
+- **Pop-out box** pushes the selected rectangle to the nearest artwork band. **Pin bubble** overrides it with a rigid dialogue cutout. Disable auto bubbles to correct false detections. Undo removes the most recent box.
+- **View in Main Reader** mounts the same scene objects as a strip. Open Depth controls to edit the panel closest to the viewport center. The Last Signal button restores the original episode.
+- **Export reader HTML** embeds all rendered planes and a copy of the renderer. Open the resulting file locally for offline playback. It includes the artwork. **Export .spatial.json** saves only the selected scene's settings, filenames, order and normalized boxes. Import after reopening the same sources. Version 1 settings are also accepted. Reloading clears unsaved panels.
 
-### Saved format
+## Engineering notes
 
-```json
-{"version":1,"source":"signal-sample.webp","depth":0.62,"pop":0.75,"edge":0.45,"pins":[[0.06,0.11,0.33,0.28]]}
-```
+The shared engine in dist/engine.js uses damped springs, pointer or relative orientation, and scroll position. Default strength is 0.040 UV, with an 8% total travel difference between the far and dialogue planes at full deflection from center. Separate canvas planes work without WebGL. On supported devices the first four auto panels also get a clamped background shader. No speech pixels are passed to the displacement shader.
 
-Each pin is [left, top, width, height] in normalized image coordinates. Up to 24 rectangles. The settings include the source filename, never the image bytes. Matching checks the filename only. Review the filename before sharing.
+dist/planes.js filters model depth or estimates depth from border color frequency, center weight and vertical position. It uses histogram valleys near percentile cuts, white-region flood fill with an ink test, manual overrides, directional fill and feathering by mask interpolation. Fine hair, large occlusions and unoutlined text can leave artifacts. The fill approximates hidden content. A box includes background inside its rectangle. Use Layer Stack for precise authored silhouettes. Input images are downsampled to at most 1,400 pixels on the long side, or 900 in longer strips.
 
-## Design boundaries
+Run browser checks by serving the repository root with Python on localhost and opening /browser-check.html. The page uses only bundled art and tests actual upload handlers with File objects, four populated planes, animation, the inspector, reader transfer and a portable HTML replay. Keep the tab visible. The Actions workflow runs Node tests. Physical sensor behavior and frame rate vary by device.
 
-Studio approximates depth. It can misread flat backgrounds and detailed clothing. It cannot reconstruct hidden scenery, and strong displacement can reveal seams, especially on the Canvas path. Use generous pin margins and reduce depth on small lettering. Performance varies by device. Reduced motion disables automatic parallax by default.
-
-Original episode, dialogue and scene layout created for this project. Character, props and environments generated with OpenAI image generation, with the first generated character used for visual continuity. No commercial comic panels or participant data are bundled.
+Original episode, dialogue and composition created for this project. OpenAI image generation produced the illustrations. No commercial comic panels, credentials or participant data are included.

@@ -1,0 +1,65 @@
+<iframe width="375" height="750" src="dist/index.html"></iframe><pre>Running…</pre>
+<script>
+const f=document.querySelector('iframe'),report=document.querySelector('pre')
+const log=x=>report.textContent+='\n'+x
+const delay=ms=>new Promise(r=>setTimeout(r,ms))
+f.onload=async()=>{
+ const w=f.contentWindow,d=w.document,$=id=>d.getElementById(id)
+ const errors=[]
+ w.addEventListener('error',e=>errors.push(e.message))
+ w.addEventListener('unhandledrejection',e=>errors.push(String(e.reason)))
+ const test=(name,ok)=>{if(!ok)throw Error(name);log('PASS '+name)}
+ const wait=async fn=>{for(let i=0;i<1000;i++){if(fn())return;await delay(50)}throw Error('timeout '+fn)}
+ const upload=async paths=>{
+   const dt=new DataTransfer()
+   for(const p of paths)dt.items.add(new File([await(await fetch("dist/"+p)).blob()],p,{type:'image/webp'}))
+   $('file').files=dt.files;await $('file').onchange({target:$('file')})
+ }
+ function check(){
+   const p=d.querySelector('#mount .panel')
+   test('four planes',p.querySelectorAll('.layer').length===4)
+   for(const c of p.querySelectorAll('.layer canvas:first-child')){
+     const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+     test('nonempty '+c.width+' × '+c.height,pixels.some((a,i)=>i%4===3&&a>0))
+   }
+ }
+ try{
+   $('edit').click();await wait(()=>$('mount').children.length)
+   check()
+   $('viewPanel').click();await delay(250)
+   const transforms=()=>Array.from(d.querySelectorAll('#stage .content')).map(c=>c.style.transform)
+   await wait(()=>transforms()[0])
+   const a=transforms();await wait(()=>transforms()[0]&&a[0]!==transforms()[0]);const b=transforms()
+   test('opposing movement',a[0]!==b[0]&&a[2]!==b[2]&&b[2]!==b[0])
+   $('viewInspect').click();test('inspector',!!d.querySelector('#stage .exploded'))
+   $('leaveViewer').click();await delay(150)
+   $('stackMode').click();await wait(()=>$('order').children.length)
+   await upload(['sunset.webp','train.webp','mira.webp','wave.webp'])
+   check()
+   const exported=document.createElement('iframe')
+   exported.srcdoc=await w.exportHTML([d.querySelector('#mount .created').scene])
+   document.body.append(exported)
+   await wait(()=>exported.contentDocument?.querySelectorAll('.layer').length===4)
+   test('portable render',exported.contentDocument.querySelector('.created canvas').width>100)
+   exported.remove()
+   test('single stack',$('order').querySelectorAll('select').length===4)
+   $('send').click();test('reader',d.querySelectorAll('#story .created').length===1)
+   $('edit').click();$('autoMode').click()
+   await upload(['station.webp','sunset.webp'])
+   test('two panels',$('pages').children.length===2)
+   const el=$('pins'),r=el.getBoundingClientRect()
+   $('subject').click()
+   const point={clientX:r.left+r.width*.35,clientY:r.top+r.height*.25}
+   el.setPointerCapture=()=>{}
+   el.onpointerdown(point);el.onpointerup({clientX:r.left+r.width*.65,clientY:r.top+r.height*.8})
+   log($('tip').textContent)
+   test('box enabled',!$('undo').disabled)
+   await wait(()=>$('progress').hidden)
+   log($('status').textContent)
+   $('send').click();test('strip',d.querySelectorAll('#story .created').length===2)
+   $('inspect').click();test('exploded strip',d.querySelectorAll('#story .exploded').length===2)
+   $('episode').click();test('original reader',d.querySelectorAll('#story .panel').length===5)
+   test('no uncaught app errors',errors.length===0);log('DONE')
+ }catch(e){log('FAILED '+e.stack)}
+}
+</script>

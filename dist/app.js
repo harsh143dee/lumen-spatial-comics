@@ -31,13 +31,11 @@ const fence=`<svg width="100%" height="100%" viewBox="0 0 1000 560" preserveAspe
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
 const touch=matchMedia('(pointer:coarse)').matches
 let active=0,motion=!reduce,inspect=false,gyro=false,origin=null,tx=0,ty=0
-const panels=script.map(([bg,fg,line,alt],i)=>{
- const p=document.createElement('article')
- p.className='panel p'+(i+1)
+let panels=script.map(([bg,fg,line,alt],i)=>{
  const parts=[`<img src="${bg}.webp" alt="">`,i===3?'<img src="train.webp" alt="">':fence,
  `<img src="${fg}.webp" alt="${alt}">`,`<div class="balloon">${line}</div>`]
- p.innerHTML=parts.map((html,j)=>`<div class="layer ${['bg','mid','fg','text'][j]}" style="--shift:${(j-1.5)*20}%"><div class="content">${html}</div></div>`).join('')+
- '<div class="tags"><span>01 Sky</span><span>02 Scenery</span><span>03 Subject</span><span>04 Dialogue</span></div>'
+ const p=Spatial.panel(parts,['bg','mid','fg','text'])
+ p.classList.add('p'+(i+1))
  $('story').append(p)
  if(!i)p.insertAdjacentHTML('afterend',`<div class="hint">${icon(touch?'phone':'mouse')}${touch?'Swipe sideways':'Move your cursor'} to explore depth <span></span>${touch?'<button id="tilt">Enable tilt</button>':icon('down')+'Scroll to read'}</div>`)
  const b=document.createElement('button')
@@ -49,7 +47,7 @@ function mode(studio){
  $('reader').hidden=studio;$('studio').hidden=!studio
  $('read').classList.toggle('selected',!studio);$('edit').classList.toggle('selected',studio)
  scrollTo(0,0)
- if(studio){if(!motion&&!reduce)$('spatial').click();startStudio()}
+ if(studio){if(!motion&&!reduce)$('spatial').click();startStudio()}else restoreReader()
 }
 $('edit').onclick=$('create').onclick=()=>mode(true)
 $('read').onclick=()=>mode(false)
@@ -65,7 +63,7 @@ $('inspect').onclick=()=>{
 const modal=document.querySelector('dialog')
 function show(html){$('info').innerHTML=html;modal.showModal()}
 $('close').onclick=()=>modal.close()
-$('help').onclick=()=>show('<h2>Explore Lumen</h2><p>Move your pointer or drag sideways to shift the scene. Use ↑ and ↓ to jump panels. Press I to separate the layers or M to pause motion.</p><p>In Studio, upload a panel or try the sample. Pin dialogue, adjust depth and export the settings. Reopen the same image before importing.</p><a href="evidence.html">View project evidence ↗</a>')
+$('help').onclick=()=>show('<h2>Explore Lumen</h2><p>Move your pointer or drag sideways to shift the scene. Use ↑ and ↓ to jump panels. Press I to separate the layers or M to pause motion.</p><p>In Studio, upload a panel or try the sample. Use Pop-out box or Pin bubble, then view the strip in Reader or export it as HTML. Reopen the same image before importing.</p><a href="evidence.html">View project evidence ↗</a>')
 $('phone').onclick=()=>{show('<h2>Read on mobile</h2><img src="qr.svg" alt="QR code for Lumen"><p>Scan to open the hosted reader. On a phone, hold still while enabling tilt.</p><button id="gyro" class="solid">Toggle device tilt</button>');$('gyro').onclick=()=>{modal.close();toggleTilt()}}
 $('expand').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{show('<p>Full screen is unavailable here. Open the reader in a new browser tab.</p>')}}
 function sense(e){
@@ -88,8 +86,8 @@ async function toggleTilt(){
 }
 if($('tilt'))$('tilt').onclick=toggleTilt
 addEventListener('keydown',e=>{
- if(modal.open||$('reader').hidden)return
- if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();jump(Lumen.clamp(active+(e.key==='ArrowUp'?-1:1),0,4))}
+ if(modal.open||$('reader').hidden||e.target.tagName==='INPUT')return
+ if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();jump(Lumen.clamp(active+(e.key==='ArrowUp'?-1:1),0,panels.length-1))}
  if(e.key==='i')$('inspect').click()
  if(e.key==='m')$('spatial').click()
 })
@@ -98,29 +96,21 @@ addEventListener('pointermove',e=>{
  tx=e.clientX/innerWidth*2-1;ty=e.clientY/innerHeight*2-1
 })
 document.documentElement.onpointerleave=()=>{if(!gyro)tx=ty=0}
-let last=0,sx={x:0,v:0},sy={x:0,v:0}
+let last=0
+const camera=Spatial.camera()
 function animate(now){
  const dt=(now-last)/1000;last=now
- const x=Lumen.spring(sx,motion?tx:0,dt),y=Lumen.spring(sy,motion?ty:0,dt)
- if($('reader').hidden)drawStudio(x,y)
+ const [x,y]=camera(motion?tx:0,motion?ty:0,dt)
+ if($('reader').hidden)drawStudio(x,y,now,dt)
  else{
- let best=Infinity
- panels.forEach((p,i)=>{
-   const r=p.getBoundingClientRect(),offset=(r.top+r.height/2-innerHeight/2)/innerHeight
-   if(Math.abs(offset)<best){active=i;best=Math.abs(offset)}
-   if(r.bottom<0||r.top>innerHeight)return
-   const v=motion?y+offset*.85:0
-   p.querySelectorAll('.content').forEach((c,j)=>{
-     const speed=inspect?0:[-1.65,-.65,1.9,3.2][j]
-     const value=`translate3d(${(x*speed).toFixed(2)}%,${(v*speed*.72).toFixed(2)}%,0)`
-     if(c.dataset.at!==value){
-       c.style.transform=value;c.dataset.at=value
-       if(j===3)c.firstElementChild.style.filter=`drop-shadow(${(-x*4).toFixed(1)}px ${(6-v*3).toFixed(1)}px 5px #20152455)`
-     }
+   let best=Infinity
+   panels.forEach((p,i)=>{
+     const r=p.getBoundingClientRect(),offset=Spatial.offset(r)
+     if(Math.abs(offset)<best){active=i;best=Math.abs(offset)}
+     if(r.bottom>=0&&r.top<=innerHeight)Spatial.render(p,x,y,offset,motion)
    })
- })
- Array.from($('rail').children).forEach((b,i)=>b.classList.toggle('active',i===active))
+   Array.from($('rail').children).forEach((b,i)=>b.classList.toggle('active',i===active))
+   syncReader()
  }
  requestAnimationFrame(animate)
 }
-requestAnimationFrame(animate)

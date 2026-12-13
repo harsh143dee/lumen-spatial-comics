@@ -18,7 +18,7 @@ egl('ChooseConfig',d,(I*5)(0x3033,1,0x3040,4,0x3038),c.byref(cfg),1,c.byref(I())
 ctx=egl('CreateContext',d,cfg,None,(I*3)(0x3098,2,0x3038))
 egl('MakeCurrent',d,None,None,ctx)
 program=g.glCreateProgram()
-src=Path('dist/studio.js').read_text()
+src=Path('dist/engine.js').read_text()
 def check(kind,obj,flag):
     ok=I()
     getattr(g,'glGet'+kind+'iv')(obj,flag,c.byref(ok))

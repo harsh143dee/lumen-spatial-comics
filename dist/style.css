@@ -119,3 +119,48 @@ button:disabled{opacity:.45;cursor:default}
 #viewer button{padding:10px 8px;font-size:12px}
 .viewerFooter{gap:5px;flex-wrap:wrap}
 }
+
+[hidden]{display:none!important}
+#modes,.tools,#pages{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#modes button{flex:1;background:#191821;border-color:#302d3d;padding:15px;flex-wrap:wrap}
+#modes span{font-size:12px;font-weight:400;color:#bbb6ca}
+#studio button[aria-pressed=true],#modes button[aria-pressed=true]{background:#352b51;color:#d8caff;border-color:#7e64c2}
+#guide{margin:14px 0 20px}
+#pages:not(:empty){margin-bottom:14px}
+.workspace{min-width:0;align-self:start;position:sticky;top:86px}
+#preview{padding:14px;min-height:32vh}
+#frame,#mount{overflow:hidden}
+#mount{position:absolute;inset:0}
+#mount .panel{width:100%;height:100%}
+#mount .panel,#mount>canvas{border-radius:7px}
+.created .content canvas{position:absolute;inset:0}
+.created:not(.locked):not(.exploded) .layer{overflow:visible}
+.created:not(.locked):not(.exploded) .content{scale:var(--cover,1)}
+.created:not(.locked):not(.exploded) .layer:last-of-type .content{overflow:visible}
+.created.exploded{aspect-ratio:1.55!important}
+.created.exploded canvas{object-fit:contain}
+.created.exploded .tags{font-size:clamp(10px,2cqw,18px)}
+#pins{z-index:3}
+.tools{margin-top:12px}
+.tools button,.settings button{padding:10px;font-size:13px}
+#send{margin-left:auto}
+#order select{display:block;width:100%;max-width:100%;background:#252333;color:white;padding:8px;border:1px solid #464359;border-radius:6px;margin:6px 0 12px}
+.settings{min-width:0}
+#progress{width:100%;margin-top:14px;accent-color:var(--accent)}
+#readerTools{display:flex;gap:12px;align-items:flex-start;margin-bottom:14px;flex-wrap:wrap}
+#readerTools details{flex:1;min-width:180px}
+summary{cursor:pointer;padding:10px;color:var(--accent)}
+#readerDepth{padding:12px}
+#readerDepth label{display:inline-block;width:46%;margin:0 2%}
+#rail{max-height:70vh;overflow-y:auto}
+@media(max-width:760px){
+ .workspace{position:static}
+ #modes button{padding:10px 4px;gap:4px}
+ #modes span{width:100%;font-size:11px}
+ #send{margin-left:0}
+ #preview{padding:8px;min-height:0}
+ #readerDepth label{width:96%}
+ .tools{gap:4px}
+ .tools button{padding:8px;font-size:12px}
+ .viewerFooter{flex-wrap:wrap}
+}
