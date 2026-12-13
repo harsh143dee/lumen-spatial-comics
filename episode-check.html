@@ -1,0 +1,85 @@
+<!doctype html><meta charset="utf-8"><iframe src="dist/index.html" width="390" height="780"></iframe><pre>Running…</pre>
+<script>
+const f=document.querySelector('iframe'),report=document.querySelector('pre')
+const log=text=>report.textContent+='\n'+text
+const test=(text,ok)=>{if(!ok)throw Error(text);log('PASS '+text)}
+const errors=[],name='Signal test '+Date.now()
+const sleep=ms=>new Promise(r=>setTimeout(r,ms))
+const wait=async fn=>{for(let i=0;i<500;i++){if(fn())return;await sleep(50)}throw Error('Timeout '+fn)}
+async function run(){
+ const w=f.contentWindow,d=w.document,$=id=>d.getElementById(id)
+ w.addEventListener('error',e=>errors.push(e.message))
+ w.addEventListener('unhandledrejection',e=>errors.push(String(e.reason)))
+ async function upload(paths,canvases=[]){
+   const dt=new DataTransfer()
+   for(const [i,c] of canvases.entries())dt.items.add(new File([await new Promise(r=>c.toBlob(r))],'panel'+i+'.png',{type:'image/png'}))
+   for(const path of paths)dt.items.add(new File([await(await fetch('dist/'+path+'.webp')).blob()],path+'.webp',{type:'image/webp'}))
+   $('file').files=dt.files;await $('file').onchange({target:$('file')})
+ }
+ const panel=()=>d.querySelector('#mount .created')
+ await wait(()=>panel()&&!$('upload').disabled)
+ test('Engine default',!$('studio').hidden&&panel().planes.length===5)
+ await upload([],panel().scene.layers)
+ test('five imported planes',panel().planes.length===5)
+ $('preset').value='20';$('preset').dispatchEvent(new Event('change'))
+ $('safe').click();test('safe zone',$('frame').classList.contains('guides'));$('safe').click()
+ $('add').click()
+ $('autoMode').click();await wait(()=>!$('upload').disabled&&panel()?.planes.length===3)
+ await upload(['station'],[panel().scene.art])
+ $('batch').click()
+ test('batch add',$('queue').children.length===3)
+ $('queue').lastChild.lastChild.click()
+ $('queue').firstChild.querySelectorAll('button')[1].click()
+ test('remove and reorder',$('queue').children.length===2&&$('queue').firstChild.textContent.includes('panel0'))
+ $('episodeName').value=name
+ let exported
+ const download=w.download
+ w.download=(filename,content)=>{exported=content}
+ $('exportEpisode').click();w.download=download
+ test('JSON export',JSON.parse(exported).panels.length===2)
+ await $('publish').onclick()
+ test('publish '+$('feedback').textContent,!$('reader').hidden)
+ const verify=async()=>{
+   const scenes=Array.from(d.querySelectorAll('#story .created'))
+   test('two vertically stacked panels',scenes.length===2&&scenes[1].getBoundingClientRect().top>=scenes[0].getBoundingClientRect().bottom)
+   test('legacy + pro',scenes[0].planes.length===3&&scenes[1].planes.length===5&&scenes[1].scene.strength===.02)
+   for(const p of scenes){
+     p.scrollIntoView({block:'center'})
+     w.dispatchEvent(new w.PointerEvent('pointermove',{clientX:23,clientY:80}));await wait(()=>Number.parseFloat(p.planes[1].style.transform.split('(')[1])>0)
+     const movement=()=>p.scene.shader?.last||p.planes[0].style.transform
+     const a=movement()
+     w.dispatchEvent(new w.PointerEvent('pointermove',{clientX:358,clientY:560}));await wait(()=>Number.parseFloat(p.planes[1].style.transform.split('(')[1])<0)
+     test('tilt responds',a!==movement())
+     const dialog=p.planes.at(-1).querySelector('.speechPiece')||p.planes.at(-1).firstChild
+     test('rigid dialogue',dialog.width>0&&w.getComputedStyle(dialog).display!=='none')
+     if(p.scene.map)log(p.scene.shader.cpu?'Canvas fallback':'WebGL')
+     const c=p.querySelector('.layer canvas:last-child'),probe=d.createElement('canvas')
+     probe.width=probe.height=32
+     const g=probe.getContext('2d');g.drawImage(c,0,0,32,32)
+     const bytes=g.getImageData(0,0,32,32).data
+     test('nonempty opaque image and edges',bytes.every((v,i)=>i%4!==3||v===255)&&bytes.some((v,i)=>i%4!==3&&v>80))
+   }
+ }
+ await verify()
+ $('focus').click();test('focus',w.getComputedStyle(d.querySelector('header')).display==='none');$('unfocus').click()
+ $('inspect').click();test('X-Ray',d.querySelectorAll('#story .exploded').length===2);$('inspect').click()
+ const reload=new Promise(resolve=>f.onload=resolve)
+ w.location.reload();await reload
+ const doc=f.contentDocument,get=id=>doc.getElementById(id)
+ await wait(()=>Array.from(get('published').children).some(o=>o.text===name))
+ get('read').click()
+ const option=Array.from(get('published').children).find(o=>o.text===name)
+ get('switcher').value=option.value;await get('switcher').onchange({target:get('switcher')})
+ test('IndexedDB after refresh',get('story').children.length===2&&doc.querySelector('#reader h1').textContent===name)
+ get('switcher').value='';await get('switcher').onchange({target:get('switcher')})
+ test('featured restored',doc.querySelectorAll('#story .panel').length===5)
+ await get('episodeFile').onchange({target:{files:[new File([exported],'episode.lumen.json')]}})
+ test('imported file',get('story').children.length===2&&get('switcher').value!==option.value)
+ const db=await new Promise(resolve=>{const r=indexedDB.open('lumen-episodes');r.onsuccess=()=>resolve(r.result)})
+ const tx=db.transaction(['catalog','episodes'],'readwrite')
+ for(const id of [option.value,get('switcher').value])for(const table of ['catalog','episodes'])tx.objectStore(table).delete(id)
+ db.close()
+ test('no uncaught errors '+errors.join(' '),!errors.length);log('DONE')
+}
+f.onload=()=>run().catch(e=>log('FAILED '+e.stack))
+</script>

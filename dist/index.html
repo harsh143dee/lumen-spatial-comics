@@ -1,28 +1,32 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Lumen · Spatial Comics</title>
+<title>Lumen — Spatial Authoring Engine &amp; Interactive Reader for Manhwa</title>
 <link rel="stylesheet" href="style.css">
 </head><body>
 <header>
-<a class="brand" href="./"><svg viewBox="0 0 36 36" width="34" fill="none"><path fill="#ad96ff" d="M1 11 18 2l17 9-17 9z"/><path stroke="#9074ff" stroke-width="4" d="m2 18 16 8 16-8"/><path stroke="#694be2" stroke-width="4" d="m2 25 16 8 16-8"/></svg>Lumen</a>
-<nav><button id="read" class="selected" data-icon="book">Reader</button><button id="edit" data-icon="sliders">Studio</button></nav>
+<a class="brand" href="./"><svg viewBox="0 0 36 36" width="34" fill="none"><path fill="#ad96ff" d="M1 11 18 2l17 9-17 9z"/><path stroke="#9074ff" stroke-width="4" d="m2 18 16 8 16-8"/><path stroke="#694be2" stroke-width="4" d="m2 25 16 8 16-8"/></svg><span>Lumen<em>Spatial Engine &amp; Reader for Manhwa</em></span></a>
+<nav><button id="edit" class="selected" data-icon="sliders">Engine</button><button id="read" data-icon="book">Reader</button></nav>
 <div class="actions"><button id="phone" title="Read on phone" data-icon="phone"></button><button id="expand" title="Full screen" data-icon="expand"></button><button id="help" title="Reader guide" data-icon="help"></button></div>
 </header>
-<main id="reader">
+<button id="unfocus" hidden>Exit focus</button>
+<main id="reader" hidden>
+<div id="library"><select id="switcher" aria-label="Episode switcher"><option value="">Featured Demo: Original 5-Panel Episode</option><optgroup label="Uploaded Episodes" id="published"></optgroup></select>
+<button id="importEpisode" data-icon="upload">Import .lumen.json</button><input hidden type="file" accept=".json" id="episodeFile">
+<button id="deleteEpisode" hidden>Delete episode</button></div><div id="readerNotice" role="status"></div>
 <div class="toolbar">
 <div><small>EPISODE 01</small><h1>The Last Signal</h1></div>
-<div class="actions"><button id="spatial" aria-pressed="true">3D Motion <i></i></button><button id="inspect" class="solid" data-icon="layers" aria-pressed="false">Inspect layers</button></div>
+<div class="actions"><button id="spatial" aria-pressed="true">3D Motion <i></i></button><button id="inspect" class="solid" data-icon="layers" aria-pressed="false">3D X-Ray</button><button id="focus" aria-pressed="false">Focus Read Mode</button></div>
 </div>
 <div id="readerTools" hidden><button id="episode">← The Last Signal</button><details><summary>Depth controls</summary><div id="readerDepth"></div></details></div><aside id="rail" aria-label="Panel navigation"></aside>
 <section id="story"></section>
-<div class="end"><small>END OF EPISODE 01</small><h1>The Last Signal</h1><button class="solid" id="replay">Read again</button> <button id="create">Open Studio</button></div>
+<div class="end"><small>END OF EPISODE 01</small><h1>The Last Signal</h1><button class="solid" id="replay">Read again</button> <button id="create">Open Engine</button></div>
 </main>
 <main id="studio" hidden>
-<div class="toolbar"><div><small>CREATOR STUDIO</small><h1>Make a spatial panel</h1></div>
+<div class="toolbar"><div><small>MANHWA DESIGNER WORKBENCH</small><h1>Spatial Authoring Engine</h1></div>
 <div class="actions studioActions"><button id="upload" data-icon="upload">Upload image</button>
 <button class="solid" id="viewPanel" data-icon="expand" disabled>Spatial Preview</button></div></div>
-<div id="modes"><button id="autoMode" aria-pressed="true">Instant Local <span>WebGL Depth</span></button><button id="proMode" aria-pressed="false">Pro AI Layers <span>Nano Banana 3</span></button><button id="stackMode" aria-pressed="false">Layer Stack <span>Multiple images · One panel</span></button></div>
+<div id="modes"><button id="stackMode" aria-pressed="true">Pro Layer Import<span>Separated PNGs</span></button><button id="autoMode" aria-pressed="false">Legacy Panel Converter<span>Flat images · Groq Vision + WebGL</span></button></div>
 <div class="guideRow"><p id="guide"></p><button id="trySample">Try Sample Panel</button></div>
 <section id="proTools" hidden>
 <div><strong id="proTitle">AI layer decomposition</strong><p id="proNote">The local preview stays available while you prepare a Pro run.</p></div>
@@ -38,7 +42,7 @@
 <p id="billing" role="status"></p>
 <button id="cancelPro">Cancel</button><button id="confirmPro" class="solid" disabled>Run paid separation</button>
 </dialog>
-<div id="semantic" hidden><button id="vision">Groq Vision</button> <span id="visionNote" role="status">Optional · Map characters and held objects</span><button id="resetVision" hidden>Use local depth</button></div>
+<div id="semantic" hidden><button id="proMode" aria-pressed="false">AI layers · fal.ai</button><button id="vision">Groq Vision</button> <span id="visionNote" role="status">Optional · Map characters and held objects</span><button id="resetVision" hidden>Use local depth</button></div>
 <dialog id="groqDialog" aria-labelledby="groqTitle">
 <small>SEMANTIC DEPTH</small><h2 id="groqTitle">Map this panel with Groq?</h2>
 <p id="visionName"></p><p>Analyze sends a compressed copy through Lumen to Groq. Provider usage may cost money. Only send work you have permission to share.</p>
@@ -49,7 +53,8 @@
 <div id="pages"></div>
 <div class="grid"><div class="workspace">
 <div id="preview"><div id="frame"><div id="mount"></div><div id="pins"></div></div></div>
-<div class="tools"><button id="explode" data-icon="layers">Inspect layers</button><button id="map">Show Depth Map</button><button id="send" class="solid" data-icon="book">View in Main Reader</button></div>
+<div id="addBar"><button id="add" class="solid">+ Add Panel to Episode</button><button id="batch" hidden>Add all panels</button><button id="sequence">Episode builder · 0</button></div>
+<div class="tools"><button id="safe" aria-pressed="false">Safe zones</button><button id="explode" data-icon="layers">Inspect layers</button><button id="map">Show Depth Map</button><button id="send" class="solid" data-icon="book">Preview in Reader</button></div>
 <span id="badge" hidden></span><progress id="progress" hidden max="100"></progress><p id="status" role="status"></p>
 </div>
 <section class="settings">
@@ -57,19 +62,23 @@
 <button id="subject">Pop-out box</button> <button id="pin">Pin bubble</button>
 <p id="tip">Choose a tool, then drag over the subject or dialogue.</p>
 <button id="undo">Undo</button> <button id="detect" aria-pressed="true">Auto bubbles</button><hr></div>
-<h3>Depth controls</h3><div id="controls"></div>
+<label for="preset">Motion preset</label><select id="preset"><option value="20">Subtle Webtoon</option><option value="40" selected>Cinematic Action</option><option value="65">Dramatic Pop-Out</option><option value="" disabled>Custom</option></select><h3>Depth controls</h3><div id="controls"></div>
 <div id="order"></div>
 <hr><button class="solid" id="portable">Export reader HTML</button>
 <button id="save">Export .spatial.json</button><button id="load">Import settings</button>
 <p>HTML includes the art. JSON stores settings only. Only confirmed cloud runs send a panel to Groq or fal.ai.</p>
 </section></div>
+<section id="builder"><div class="builderHead"><div><small>EPISODE BUILDER</small><h2>Sequence your panels</h2></div><input aria-label="Episode title" id="episodeName" maxlength="90" placeholder="Name your episode"></div>
+<ol id="queue"></ol><p id="emptyQueue">Add a panel above to start your chapter. Each addition captures the current settings.</p>
+<div class="builderHead"><button class="solid" id="publish">Publish &amp; Open in Reader</button><button id="exportEpisode">Export .lumen.json</button><button id="embed">Copy Embed Snippet</button></div>
+<p id="feedback" role="status">Publishing saves on this browser. Share the file to read on another device.</p><textarea aria-label="Embed snippet" hidden id="snippet" readonly></textarea></section>
 <input type="file" id="file" multiple accept="image/png,image/jpeg,image/webp" hidden><input type="file" id="json" accept=".json" hidden>
 </main>
 <footer><a href="evidence.html">Codex evidence pack ↗</a></footer>
 <dialog id="helpDialog"><button id="close" aria-label="Close">×</button><div id="info"></div></dialog>
 <dialog id="viewer" aria-label="Spatial Preview">
 <div class="viewerBar"><div><small>SPATIAL PREVIEW</small><strong id="panelName"></strong></div>
-<button id="leaveViewer" autofocus>Back to Studio ×</button></div>
+<button id="leaveViewer" autofocus>Back to Engine ×</button></div>
 <div id="stage"></div>
 <div class="viewerFooter">
 <div class="views"><button id="original" aria-pressed="false">2D Original</button><button id="relief" aria-pressed="true">3D Spatial</button></div>
@@ -78,4 +87,4 @@
 <p id="viewerHint"></p>
 </dialog>
 <script src="core.js"></script><script src="planes.js"></script><script src="engine.js"></script><script src="app.js"></script><script src="smooth.js"></script><script src="studio.js"></script><script src="pro.js"></script><script src="vision.js"></script>
-</body></html>
+<script src="episodes.js"></script><script src="workbench.js"></script></body></html>

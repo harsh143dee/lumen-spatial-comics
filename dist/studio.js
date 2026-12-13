@@ -3,7 +3,7 @@ const statusLine=$('status'),progress=$('progress')
 let proMode=false
 const banks=[[],[],[],[]],indices=[0,0,0,0],episodeNodes=Array.from($('story').childNodes)
 const episodePanels=panels,originalRail=Array.from($('rail').children)
-let stack=0,tool='',debug=false,flat=false,exploded=false,auto=false,began=0,reading=null,readerIndex=-1
+let stack=1,tool='',debug=false,flat=false,exploded=false,auto=false,began=0,reading=null,readerIndex=-1
 let worker=null,modelBlocked=false,job=0,loading=false
 const current=()=>banks[stack][indices[stack]]
 const surface=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
@@ -63,7 +63,8 @@ async function imageCanvas(src,limit=1400){
 function stackScene(parts,names,order){
  const {width:w,height:h}=parts[order[0]]
  const art=surface(w,h),s=makeScene(art,names.join(' + '))
- s.parts=parts;s.names=names;s.order=order;s.engine='Layer Stack'
+ if(order.length===5)s.z=[-40,-12,35,52,70]
+ s.visible=order.map(()=>true);s.parts=parts;s.names=names;s.order=order;s.engine='Pro Layer Import'
  s.layers=order.map((i,z)=>{
    const c=surface(w,h),g=ctx(c)
    if(!z){g.fillStyle='#141322';g.fillRect(0,0,w,h)}
@@ -85,6 +86,13 @@ async function sample(kind){
  g.fillStyle='#201429';g.font='italic bold '+Math.round(w*.027)+'px Arial';g.textAlign='center'
  g.fillText('Dad… can you',w*.225,h*.24);g.fillText('hear me?',w*.225,h*.29)
  const scene=stackScene(parts,['Sunset','Railing','Mira','Dialogue'],[0,1,2,3])
+ if(kind===1){
+   const fx=surface(w,h),g=ctx(fx)
+   for(let i=1;i<27;i++){
+     g.fillStyle='#ffdf97bb';g.beginPath();g.arc(w*((i*37)%101)/101,h*(.46+.51*((i*19)%43)/43),i%4+1,0,7);g.fill()
+   }
+   return stackScene([...parts,fx],['Sunset','Railing','Mira','Dialogue','Sparks'],[0,1,2,4,3])
+ }
  if(kind)return scene
  const s=makeScene(scene.art,'signal-sample.webp');analyze(s);return s
 }
@@ -141,9 +149,9 @@ function refreshStatus(){
 async function choose(kind){
  if(loading)return
  stack=kind;debug=flat=exploded=false;setTool('')
- $('autoMode').ariaPressed=String(!proMode&&kind!==1);$('stackMode').ariaPressed=String(kind===1)
+ $('autoMode').ariaPressed=String(kind!==1&&kind!==3);$('stackMode').ariaPressed=String(kind===1||kind===3)
  $('proMode').ariaPressed=String(proMode);$('proTools').hidden=!proMode
- $('guide').textContent=kind===3?'Built-in four-layer demo · Original artwork · No fal.ai call':kind===2?'Four PNG layers from fal.ai · Adjust depth or open the inspector.':kind===1?'Choose 2–4 aligned images together. Use transparent PNG or WebP above the background. Change the order below.':'Choose one or more flat comics. Each image becomes a separate spatial panel.'
+ $('guide').textContent=kind===3?'Built-in four-layer demo · Original artwork · No fal.ai call':kind===2?'Four PNG layers from fal.ai · Adjust depth or open the inspector.':kind===1?'Drop 2–5 aligned images here, back to front. Use transparent layers above the background.':'Choose one or more flat comics. Each image becomes a separate spatial panel.'
  $('upload').lastChild.textContent=kind===1?'Upload layers':'Upload images'
  $('refine').hidden=$('map').hidden=!!kind
  if(!current()){
@@ -166,7 +174,7 @@ $('upload').onclick=()=>$('file').click()
 $('file').onchange=async e=>{
  const files=Array.from(e.target.files);e.target.value=''
  if(!files.length)return
- if(stack===1&&(files.length<2||files.length>4)){statusLine.textContent='Select 2 to 4 layers together.';return}
+ if((stack===1||stack===3)&&(files.length<2||files.length>5)){statusLine.textContent='Select 2 to 5 layers together.';return}
  if(files.length>10||files.some(f=>!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>20000000)){
    statusLine.textContent='Choose up to 10 JPEG, PNG or WebP images, 20 MB each.';return
  }
@@ -179,8 +187,8 @@ $('file').onchange=async e=>{
      try{images.push(await imageCanvas(url,files.length>4?900:1400))}finally{URL.revokeObjectURL(url)}
    }
    const next=[]
-   if(stack===1){
-     const order=files.length===2?[0,-1,1,-1]:files.length===3?[0,1,2,-1]:[0,1,2,3]
+   if(stack===1||stack===3){stack=1;proMode=false;
+     const order=files.length===2?[0,-1,1,-1,-1]:files.length===3?[0,1,2,-1,-1]:files.length===4?[0,1,2,-1,3]:[0,1,2,3,4]
      next.push(stackScene(images,names,order))
    }else for(const [i,img] of images.entries()){
      const g=ctx(img);g.globalCompositeOperation='destination-over';g.fillStyle='#fff';g.fillRect(0,0,img.width,img.height)
@@ -194,7 +202,8 @@ $('file').onchange=async e=>{
  finally{busy(false)}
 }
 function select(i){
- indices[stack]=i;setTool('')
+ $('batch').hidden=stack!==0||banks[0].length<2
+ indices[stack]=i;guideMargin();setTool('')
  $('pages').replaceChildren()
  if(banks[stack].length>1)banks[stack].forEach((s,k)=>{
    const b=document.createElement('button')
@@ -211,8 +220,16 @@ function controls(s,root){
    input.oninput=()=>{fn(+input.value);out.value=format()}
    out.value=format();label.append(title,out,input);root.append(label)
  }
- slider('Parallax strength',0,80,Math.round(s.strength*1000),v=>s.strength=v/1000,'UV')
- Spatial.names.forEach((n,i)=>slider(n,-40,70,s.z[i],v=>s.z[i]=v,' px'))
+ slider('Parallax strength',0,80,Math.round(s.strength*1000),v=>{s.strength=v/1000;if(root===$('controls'))$('preset').value=String(v)},'UV')
+ ;(s.z.length===5?Spatial.roles:Spatial.names).forEach((n,i)=>{
+   slider(n,-40,70,s.z[i],v=>s.z[i]=v,' px')
+   if(!s.map){
+     const check=document.createElement('input');check.type='checkbox';check.checked=s.visible[i]
+     check.setAttribute('aria-label','Show '+n);check.onchange=()=>s.visible[i]=check.checked
+     root.lastChild.prepend(check)
+   }
+ })
+ if(root===$('controls'))$('preset').value=String(Math.round(s.strength*1000))
  if(s.shader)slider('Edge clamp',0,100,Math.round(s.edge*100),v=>s.edge=v/100,'%')
 }
 function orderControls(){
@@ -221,7 +238,7 @@ function orderControls(){
  root.innerHTML='<hr><h3>Layer order</h3>'
  s.order.forEach((index,i)=>{
    const select=document.createElement('select'),label=document.createElement('label')
-   select.setAttribute('aria-label',Spatial.names[i]+' image')
+   select.setAttribute('aria-label',(s.z.length===5?Spatial.roles:Spatial.names)[i]+' image')
    if(index===-1)select.add(new Option("Empty","-1"))
    s.names.forEach((name,k)=>select.add(new Option(name,String(k))))
    select.value=index
@@ -230,10 +247,10 @@ function orderControls(){
      if(next===-1||from===0&&index===-1){select.value=index;return}
      order[from]=index;order[i]=next
      const swapped=stackScene(s.parts,s.names,order)
-     Object.assign(swapped,{strength:s.strength,z:s.z})
+     Object.assign(swapped,{strength:s.strength,z:s.z,visible:s.visible})
      swapped.engine=s.engine;swapped.name=s.name;banks[stack][0]=swapped;refreshOrder()
    }
-   label.append(Spatial.names[i],select);root.append(label)
+   label.append((s.z.length===5?Spatial.roles:Spatial.names)[i],select);root.append(label)
  })
  function refreshOrder(){select(0)}
 }
@@ -260,7 +277,7 @@ function mount(){
  $('orbit').disabled=showFlat||exploded
  $('orbit').ariaPressed=String(auto&&!showFlat&&!exploded)
  $('orbit').textContent=auto&&!showFlat&&!exploded?'Pause motion':'Auto motion'
- $('viewerHint').textContent=showFlat?'Original · No depth effects':exploded?(s.map?'Artwork · Depth map · Dialogue':'Four independent planes'):auto?'Drag to take control.':'Move your pointer or drag to explore depth.'
+ $('viewerHint').textContent=showFlat?'Original · No depth effects':exploded?(s.map?'Artwork · Depth map · Dialogue':s.z.length+' independent planes'):auto?'Drag to take control.':'Move your pointer or drag to explore depth.'
  resizeFrame()
 }
 const viewerCamera=Spatial.camera()
@@ -339,10 +356,10 @@ function restoreReader(){
  if(inspect)$('inspect').click()
  $('readerTools').hidden=!reading
  $('reader').classList.toggle('custom',!!reading)
- document.querySelector('#reader .toolbar small').textContent=reading?'STUDIO READER':'EPISODE 01'
- document.querySelector('#reader h1').textContent=reading?'Your spatial strip':'The Last Signal'
+ document.querySelector('#reader .toolbar small').textContent=reading?'SPATIAL EPISODE':'EPISODE 01'
+ document.querySelector('#reader h1').textContent=reading?readerTitle:'The Last Signal'
  document.querySelector('.end small').textContent=reading?'END OF STRIP':'END OF EPISODE 01'
- document.querySelector('.end h1').textContent=reading?'Your spatial strip':'The Last Signal'
+ document.querySelector('.end h1').textContent=reading?readerTitle:'The Last Signal'
  if(!reading){
    panels=episodePanels;$('story').replaceChildren(...episodeNodes);$('rail').replaceChildren(...originalRail)
    return
@@ -360,8 +377,8 @@ function restoreReader(){
 function syncReader(){
  if(reading&&readerIndex!==active){readerIndex=active;controls(reading[active],$('readerDepth'))}
 }
-$('send').onclick=()=>{setTool('');reading=banks[stack];mode(false)}
-$('episode').onclick=()=>{reading=null;restoreReader();scrollTo(0,0)}
+$('send').onclick=()=>previewDraft()
+$('episode').onclick=()=>openEpisode('')
 function download(name,data,type){
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click()
@@ -385,7 +402,7 @@ $('json').onchange=async e=>{
    }
    if(p.name!==s.name){statusLine.textContent='Reopen the same source images in the same order first.';return}
    const valid=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max
-   if(p.version!==2||!Array.isArray(p.z)||p.z.length!==4||!p.z.every(v=>valid(v,-40,70))||
+   if(p.version!==2||!Array.isArray(p.z)||p.z.length!==s.z.length||!p.z.every(v=>valid(v,-40,70))||
      !valid(p.strength,0,.08)||!valid(p.edge,0,1)||typeof p.detect!=='boolean'||!Array.isArray(p.edits)||p.edits.length>48)throw Error()
    p.edits.forEach(({kind,rect})=>{
      if(!['pin','subject'].includes(kind))throw Error()
@@ -445,20 +462,20 @@ async function playStrip(data){
  }
  requestAnimationFrame(tick)
 }
-async function exportHTML(list){
+async function exportHTML(list,packed=false){
  const resources=await Promise.all(['style.css','core.js','planes.js','engine.js'].map(async path=>{
    const response=await fetch(path)
    if(!response.ok)throw Error('Reader assets unavailable')
    return response.text()
  }))
  const css=resources.shift()
- const data=list.map(({z,strength,edge,layers,map})=>({z,strength,edge,layers:layers.map(c=>c.toDataURL()),map:map?.toDataURL()}))
+ const data=packed?list:list.map(({z,strength,edge,layers,map,visible})=>({z,strength,edge,visible,layers:layers.map(c=>c.toDataURL()),map:map?.toDataURL()}))
  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lumen · Spatial strip</title><style>'+css+' header button{font-size:12px;padding:8px}main{padding:20px 0}button[aria-pressed=true]{background:#453b66}</style><header><b>Lumen</b><button id="move">Motion</button><button id="tilt">Tilt</button><button id="inspect">Inspect layers</button></header><main id="strip"></main><script>'+resources.join('\n;\n')+'\n;('+playStrip.toString()+')('+JSON.stringify(data)+')</script></html>'
 }
 $('portable').onclick=async()=>{
  $('portable').disabled=true
  try{download('Lumen-reader.html',await exportHTML(banks[stack]),'text/html')}
- catch{statusLine.textContent='Export failed. Try a shorter strip from the hosted Studio.'}
+ catch{statusLine.textContent='Export failed. Try a shorter strip from the hosted Engine.'}
  finally{$('portable').disabled=false}
 }
 requestAnimationFrame(animate)

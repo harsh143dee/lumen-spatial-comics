@@ -47,7 +47,7 @@ function mode(studio){
  $('reader').hidden=studio;$('studio').hidden=!studio
  $('read').classList.toggle('selected',!studio);$('edit').classList.toggle('selected',studio)
  scrollTo(0,0)
- if(studio){if(!motion&&!reduce)$('spatial').click();startStudio()}else restoreReader()
+ if(studio){$('focus').ariaPressed="false";document.body.classList.remove('focus');$('unfocus').hidden=true;if(!motion&&!reduce)$('spatial').click();startStudio()}else restoreReader()
 }
 $('edit').onclick=$('create').onclick=()=>mode(true)
 $('read').onclick=()=>mode(false)
@@ -57,13 +57,13 @@ $('spatial').ariaPressed=String(motion)
 $('inspect').onclick=()=>{
  inspect=!inspect
  $('inspect').ariaPressed=String(inspect)
- $('inspect').innerHTML=icon('layers')+(inspect?'Close layers':'Inspect layers')
+ $('inspect').innerHTML=icon('layers')+(inspect?'Close X-Ray':'3D X-Ray')
  panels.forEach(p=>p.classList.toggle('exploded',inspect))
 }
 const modal=$('helpDialog')
 function show(html){$('info').innerHTML=html;modal.showModal()}
 $('close').onclick=()=>modal.close()
-$('help').onclick=()=>show('<h2>Explore Lumen</h2><p>Move your pointer or drag sideways to shift the scene. Use ↑ and ↓ to jump panels. Press I to separate the layers or M to pause motion.</p><p>In Studio, upload a panel or try the sample. Use Pop-out box or Pin bubble, then view the strip in Reader or export it as HTML. Reopen the same image before importing.</p><a href="evidence.html">View project evidence ↗</a>')
+$('help').onclick=()=>show('<h2>Explore Lumen</h2><p>Move your pointer or drag sideways to shift the scene. Use ↑ and ↓ to jump panels. Press I to separate the layers or M to pause motion.</p><p>In Engine, import separated layers or convert flat panels. Add panels to your episode, then publish to this browser. Use Pop-out box or Pin bubble, then view the strip in Reader or export it as HTML. Reopen the same image before importing.</p><a href="evidence.html">View project evidence ↗</a>')
 $('phone').onclick=()=>{show('<h2>Read on mobile</h2><img src="qr.svg" alt="QR code for Lumen"><p>Scan to open the hosted reader. On a phone, hold still while enabling tilt.</p><button id="gyro" class="solid">Toggle device tilt</button>');$('gyro').onclick=()=>{modal.close();toggleTilt()}}
 $('expand').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{show('<p>Full screen is unavailable here. Open the reader in a new browser tab.</p>')}}
 function sense(e){
@@ -86,7 +86,7 @@ async function toggleTilt(){
 }
 if($('tilt'))$('tilt').onclick=toggleTilt
 addEventListener('keydown',e=>{
- if(modal.open||$('reader').hidden||e.target.tagName==='INPUT')return
+ if(modal.open||$('reader').hidden||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return
  if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();jump(Lumen.clamp(active+(e.key==='ArrowUp'?-1:1),0,panels.length-1))}
  if(e.key==='i')$('inspect').click()
  if(e.key==='m')$('spatial').click()

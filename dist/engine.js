@@ -1,14 +1,16 @@
 // The episode, Studio, full-screen view, and portable reader use this renderer.
 const Spatial=(()=>{
+ const roles=['Background','Midground','Character','FX','Speech bubbles']
  const names=['Background','Midground','Subject','Dialogue']
  function panel(parts,classes=['','','',''],labels=names){
    const p=document.createElement('article')
    p.className='panel'
+   if(parts.length===5){p.classList.add('five');labels=roles}
    if(parts.length===3){p.classList.add('smooth');labels=['Original artwork','Depth map','Speech bubbles']}
    parts.forEach((part,j)=>{
      const layer=document.createElement('div'),content=document.createElement('div')
-     layer.className='layer '+classes[j];content.className='content'
-     layer.style.setProperty('--shift',(j-(parts.length-1)/2)*(parts.length===3?28:20)+'%')
+     layer.className='layer '+(classes[j]||'');content.className='content'
+     layer.style.setProperty('--shift',(j-(parts.length-1)/2)*(parts.length===3?28:parts.length===5?16:20)+'%')
      if(typeof part==='string')content.innerHTML=part
      else content.append(part)
      layer.append(content);p.append(layer)
@@ -31,20 +33,21 @@ const Spatial=(()=>{
    }
    p.planes.forEach((c,index)=>{
      const j=scene?.map&&index===2?3:index
+     if(scene?.visible)c.parentElement.hidden=scene.visible[j]===false
      let [dx,dy]=Planes.shift(z[j],strength,u,v)
      if(scene?.shader&&j===0)dx=dy=0
      if(scene&&j===3&&scene.map){
        drawBubbles(scene,dx,dy);dx=dy=0
-     }else if(scene&&j===3&&scene.textBounds&&!still){
+     }else if(scene&&j===z.length-1&&scene.textBounds&&!still){
        const [l,t,r,b]=scene.textBounds
-       const pad=(1-1/scene.cover)/2
+       const pad=0
        dx=Lumen.clamp(dx,Math.min(0,pad-l),Math.max(0,1-pad-r))
        dy=Lumen.clamp(dy,Math.min(0,pad-t),Math.max(0,1-pad-b))
      }
      const value=`translate3d(${(dx*100).toFixed(3)}%,${(dy*100).toFixed(3)}%,0)`
      if(c.dataset.at!==value){
        c.style.transform=value;c.dataset.at=value
-       if(j===3)(scene?.map?c:c.firstElementChild).style.filter=`drop-shadow(${(-u*4).toFixed(1)}px ${(5-v*3).toFixed(1)}px 5px #21142a55)`
+       if(j===z.length-1)(scene?.map?c:c.firstElementChild).style.filter=`drop-shadow(${(-u*4).toFixed(1)}px ${(5-v*3).toFixed(1)}px 5px #21142a55)`
      }
    })
    scene?.shader?.draw(u,v,strength,scene.edge,z)
@@ -54,7 +57,7 @@ const Spatial=(()=>{
    return (tx,ty,dt)=>[Lumen.spring(x,tx,dt),Lumen.spring(y,ty,dt)]
  }
  function offset(rect){return (rect.top+rect.height/2-innerHeight/2)/innerHeight}
- return {panel,render,camera,names,offset}
+ return {panel,render,camera,names,roles,offset}
 })()
 if(typeof module!=='undefined')module.exports=Spatial
 

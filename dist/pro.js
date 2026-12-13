@@ -44,10 +44,11 @@ if(typeof document!=='undefined'){
  }
  $('trySample').onclick=async()=>{
    if(loading)return
+   if(!proMode){busy(true);try{const s=await sample(stack===3?3:stack?1:0);banks[stack]=[s];indices[stack]=0;select(0);if(!stack)improve([s])}finally{busy(false)}return}
    busy(true)
    try{
      if(!banks[3].length){
-       const s=await sample(1);s.engine='Local showcase · Pre-layered';banks[3]=[s]
+       const s=await sample(3);s.engine='Local showcase · Pre-layered';banks[3]=[s]
      }
      busy(false);await choose(3)
      if(proMode&&!pending)notice('Local four-layer sample. No cloud request or charge.')
