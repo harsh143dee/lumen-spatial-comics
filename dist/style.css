@@ -164,3 +164,16 @@ summary{cursor:pointer;padding:10px;color:var(--accent)}
  .tools button{padding:8px;font-size:12px}
  .viewerFooter{flex-wrap:wrap}
 }
+.guideRow,#proTools{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.guideRow{margin:8px 0 14px}
+#guide{margin:5px 0}
+#trySample,#showPro{color:#d0c2ff;border-color:#49415e;flex:none}
+#proTools{flex-wrap:wrap;border:1px solid #544473;border-radius:14px;padding:16px;margin:0 0 16px;background:#1a1628}
+#proTools>div{flex:1;min-width:180px}
+#proNote,#proDialog p{margin:7px 0 14px;overflow-wrap:anywhere}
+#proProgress{width:100%;accent-color:#be9dff}
+#falKey{width:100%;background:#101018;border:1px solid #49415e;color:#fff;padding:12px;border-radius:10px;margin:10px 0 0}
+#forgetKey{padding:3px 4px;color:#d0c2ff}
+#proDialog h2{margin-top:10px}
+@media(max-width:760px){.guideRow{align-items:flex-start;flex-wrap:wrap}#modes{gap:4px}#modes button{font-size:12px;line-height:1.2}#modes span{font-size:10px}#proDialog{padding:16px}}
+.created.relief:not(.exploded) .layer:nth-child(2),.created.relief:not(.exploded) .layer:nth-child(3),.created.relief.exploded .layer:first-child canvas+canvas{display:none}

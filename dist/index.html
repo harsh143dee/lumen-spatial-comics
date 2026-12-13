@@ -22,8 +22,22 @@
 <div class="toolbar"><div><small>CREATOR STUDIO</small><h1>Make a spatial panel</h1></div>
 <div class="actions studioActions"><button id="upload" data-icon="upload">Upload image</button>
 <button class="solid" id="viewPanel" data-icon="expand" disabled>Spatial Preview</button></div></div>
-<div id="modes"><button id="autoMode" aria-pressed="true">Auto-Spatial <span>Flat comic panels</span></button><button id="stackMode" aria-pressed="false">Layer Stack <span>Multiple images · One panel</span></button></div>
-<p id="guide"></p>
+<div id="modes"><button id="autoMode" aria-pressed="true">Instant Local <span>WebGL Depth</span></button><button id="proMode" aria-pressed="false">Pro AI Layers <span>Nano Banana 3</span></button><button id="stackMode" aria-pressed="false">Layer Stack <span>Multiple images · One panel</span></button></div>
+<div class="guideRow"><p id="guide"></p><button id="trySample">Try Sample Panel</button></div>
+<section id="proTools" hidden>
+<div><strong id="proTitle">AI layer decomposition</strong><p id="proNote">The local preview stays available while you prepare a Pro run.</p></div>
+<button class="solid" id="runPro">Separate with fal.ai</button><button id="showPro" hidden>Last Pro result</button>
+<progress id="proProgress" value="0" max="3" hidden></progress>
+</section>
+<dialog id="proDialog" aria-labelledby="proHeading">
+<small>PRO AI LAYERS</small><h2 id="proHeading">Separate this panel?</h2>
+<p id="chosen"></p><p>This sends the selected panel through Lumen to fal.ai for a paid 1K generation. The output uses temporary provider links. Only send art you have permission to share.</p>
+<div id="ownKey"><label for="falKey">Use my own fal.ai API key</label>
+<input id="falKey" type="password" autocomplete="off" spellcheck="false" placeholder="fal.ai key">
+<p>Sent to the Lumen proxy for this request. Saved only in this tab’s session. <button id="forgetKey">Forget key</button></p></div>
+<p id="billing" role="status"></p>
+<button id="cancelPro">Cancel</button><button id="confirmPro" class="solid" disabled>Run paid separation</button>
+</dialog>
 <div id="pages"></div>
 <div class="grid"><div class="workspace">
 <div id="preview"><div id="frame"><div id="mount"></div><div id="pins"></div></div></div>
@@ -39,12 +53,12 @@
 <div id="order"></div>
 <hr><button class="solid" id="portable">Export reader HTML</button>
 <button id="save">Export .spatial.json</button><button id="load">Import settings</button>
-<p>HTML includes the art. JSON stores settings only. Your panels stay on this device.</p>
+<p>HTML includes the art. JSON stores settings only. Only confirmed Pro runs send a panel to fal.ai.</p>
 </section></div>
 <input type="file" id="file" multiple accept="image/png,image/jpeg,image/webp" hidden><input type="file" id="json" accept=".json" hidden>
 </main>
 <footer><a href="evidence.html">Codex evidence pack ↗</a></footer>
-<dialog><button id="close" aria-label="Close">×</button><div id="info"></div></dialog>
+<dialog id="helpDialog"><button id="close" aria-label="Close">×</button><div id="info"></div></dialog>
 <dialog id="viewer" aria-label="Spatial Preview">
 <div class="viewerBar"><div><small>SPATIAL PREVIEW</small><strong id="panelName"></strong></div>
 <button id="leaveViewer" autofocus>Back to Studio ×</button></div>
@@ -55,5 +69,5 @@
 </div>
 <p id="viewerHint"></p>
 </dialog>
-<script src="core.js"></script><script src="planes.js"></script><script src="engine.js"></script><script src="app.js"></script><script src="studio.js"></script>
+<script src="core.js"></script><script src="planes.js"></script><script src="engine.js"></script><script src="app.js"></script><script src="studio.js"></script><script src="pro.js"></script>
 </body></html>

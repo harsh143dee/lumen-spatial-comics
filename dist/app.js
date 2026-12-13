@@ -60,7 +60,7 @@ $('inspect').onclick=()=>{
  $('inspect').innerHTML=icon('layers')+(inspect?'Close layers':'Inspect layers')
  panels.forEach(p=>p.classList.toggle('exploded',inspect))
 }
-const modal=document.querySelector('dialog')
+const modal=$('helpDialog')
 function show(html){$('info').innerHTML=html;modal.showModal()}
 $('close').onclick=()=>modal.close()
 $('help').onclick=()=>show('<h2>Explore Lumen</h2><p>Move your pointer or drag sideways to shift the scene. Use ↑ and ↓ to jump panels. Press I to separate the layers or M to pause motion.</p><p>In Studio, upload a panel or try the sample. Use Pop-out box or Pin bubble, then view the strip in Reader or export it as HTML. Reopen the same image before importing.</p><a href="evidence.html">View project evidence ↗</a>')

@@ -1,6 +1,7 @@
 const viewer=$('viewer'),stage=$('stage'),frame=$('frame'),pins=$('pins')
 const statusLine=$('status'),progress=$('progress')
-const banks=[[],[]],indices=[0,0],episodeNodes=Array.from($('story').childNodes)
+let proMode=false
+const banks=[[],[],[],[]],indices=[0,0,0,0],episodeNodes=Array.from($('story').childNodes)
 const episodePanels=panels,originalRail=Array.from($('rail').children)
 let stack=0,tool='',debug=false,flat=false,exploded=false,auto=false,began=0,reading=null,readerIndex=-1
 let worker=null,modelBlocked=false,job=0,loading=false
@@ -59,9 +60,10 @@ function compose(s){
  s.panel=Spatial.panel(s.layers);s.panel.classList.add('created')
  s.panel.scene=s;s.panel.style.aspectRatio=s.art.width+'/'+s.art.height
  if(s.shader&&gpu){
-   s.shader.update(0,s.layers[0]);s.shader.update(1,s.map);s.shader.last=''
+   dialogueBounds(s);refreshShader(s,s.shader)
    s.panel.planes[0].append(gpu)
  }else if(s.map&&s.index<4)attachShader(s)
+ else dialogueBounds(s)
  if(reading?.includes(s)&&!$('reader').hidden){
    const index=reading.indexOf(s);panels[index]=s.panel
    s.panel.classList.toggle('exploded',inspect);previous.replaceWith(s.panel)
@@ -150,14 +152,15 @@ function refreshStatus(){
  if(!s)return
  if(s.pending){progress.removeAttribute('value');statusLine.textContent='Estimating 3D depth… Local preview ready · '+s.name;return}
  const count=s.edits.filter(e=>e.kind==='pin').length
- statusLine.textContent=s.engine+(s.map?(s.shader?' · WebGL':' · Canvas'):'')+' · '+s.name+(count?' · '+count+' pinned':'')
+ statusLine.textContent=s.engine+(s.cropped?' · Bars removed':'')+(s.map?(s.shader?' · WebGL':' · Canvas'):'')+' · '+s.name+(count?' · '+count+' pinned':'')
 }
 async function choose(kind){
  if(loading)return
  stack=kind;debug=flat=exploded=false;setTool('')
- $('autoMode').ariaPressed=String(!kind);$('stackMode').ariaPressed=String(!!kind)
- $('guide').textContent=kind?'Choose 2–4 aligned images together. Use transparent PNG or WebP above the background. Change the order below.':'Choose one or more flat comics. Each image becomes a separate spatial panel.'
- $('upload').lastChild.textContent=kind?'Upload layers':'Upload images'
+ $('autoMode').ariaPressed=String(!proMode&&kind!==1);$('stackMode').ariaPressed=String(kind===1)
+ $('proMode').ariaPressed=String(proMode);$('proTools').hidden=!proMode
+ $('guide').textContent=kind===3?'Built-in four-layer demo · Original artwork · No fal.ai call':kind===2?'Four PNG layers from fal.ai · Adjust depth or open the inspector.':kind===1?'Choose 2–4 aligned images together. Use transparent PNG or WebP above the background. Change the order below.':'Choose one or more flat comics. Each image becomes a separate spatial panel.'
+ $('upload').lastChild.textContent=kind===1?'Upload layers':'Upload images'
  $('refine').hidden=$('map').hidden=!!kind
  if(!current()){
    busy(true)
@@ -169,17 +172,17 @@ async function choose(kind){
 }
 function busy(value){
  loading=value
- for(const id of ['autoMode','stackMode','upload','viewPanel','send','portable','save','load','subject','pin','detect','map','explode'])$(id).disabled=value
+ for(const id of ['autoMode','stackMode','trySample','proMode','upload','viewPanel','send','portable','save','load','subject','pin','detect','map','explode'])$(id).disabled=value
  $('undo').disabled=value||!current()?.edits.length
 }
 function startStudio(){choose(stack)}
-$('autoMode').onclick=()=>choose(0)
-$('stackMode').onclick=()=>choose(1)
+$('autoMode').onclick=()=>{proMode=false;choose(0)}
+$('stackMode').onclick=()=>{proMode=false;choose(1)}
 $('upload').onclick=()=>$('file').click()
 $('file').onchange=async e=>{
  const files=Array.from(e.target.files);e.target.value=''
  if(!files.length)return
- if(stack&&(files.length<2||files.length>4)){statusLine.textContent='Select 2 to 4 layers together.';return}
+ if(stack===1&&(files.length<2||files.length>4)){statusLine.textContent='Select 2 to 4 layers together.';return}
  if(files.length>10||files.some(f=>!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>20000000)){
    statusLine.textContent='Choose up to 10 JPEG, PNG or WebP images, 20 MB each.';return
  }
@@ -192,15 +195,16 @@ $('file').onchange=async e=>{
      try{images.push(await imageCanvas(url,files.length>4?900:1400))}finally{URL.revokeObjectURL(url)}
    }
    const next=[]
-   if(stack){
+   if(stack===1){
      const order=files.length===2?[0,-1,1,-1]:files.length===3?[0,1,2,-1]:[0,1,2,3]
      next.push(stackScene(images,names,order))
    }else for(const [i,img] of images.entries()){
      const g=ctx(img);g.globalCompositeOperation='destination-over';g.fillStyle='#fff';g.fillRect(0,0,img.width,img.height)
-     const s=makeScene(img,names[i],i);analyze(s);next.push(s)
+     const s=makeScene(cropBars(img),names[i],i);s.cropped=s.art!==img;analyze(s);next.push(s)
      await waitPaint()
    }
-   banks[stack]=next;debug=flat=exploded=false;select(0)
+   if(stack>1)stack=0
+   banks[stack]=next;indices[stack]=0;busy(false);await choose(stack)
    if(!stack)improve(next)
  }catch{statusLine.textContent='Unable to decode these images. Try a smaller JPEG, PNG or WebP.'}
  finally{busy(false)}
@@ -243,7 +247,7 @@ function orderControls(){
      order[from]=index;order[i]=next
      const swapped=stackScene(s.parts,s.names,order)
      Object.assign(swapped,{strength:s.strength,z:s.z})
-     banks[1][0]=swapped;refreshOrder()
+     swapped.engine=s.engine;swapped.name=s.name;banks[stack][0]=swapped;refreshOrder()
    }
    label.append(Spatial.names[i],select);root.append(label)
  })
@@ -405,7 +409,7 @@ $('json').onchange=async e=>{
    })
    if(stack){
      if(!Array.isArray(p.order)||p.order[0]<0||p.order.some(x=>!Number.isInteger(x))||p.order.slice().sort().join()!==s.order.slice().sort().join())throw Error()
-     banks[stack][0]=stackScene(s.parts,s.names,p.order)
+     banks[stack][0]=stackScene(s.parts,s.names,p.order);current().name=s.name;current().engine=s.engine
    }
    Object.assign(current(),{z:p.z,strength:p.strength,edge:p.edge,detect:p.detect,edits:p.edits})
    if(!stack)reslice(s)
@@ -430,7 +434,7 @@ async function playStrip(data){
    s.layers=await Promise.all(s.layers.map(read));if(s.map)s.map=await read(s.map)
    const p=s.panel=Spatial.panel(s.layers);p.scene=s;p.classList.add('created')
    p.style.aspectRatio=s.layers[0].width+'/'+s.layers[0].height
-   story.append(p);if(index<4)attachShader(s)
+   story.append(p);if(index<4)attachShader(s);else dialogueBounds(s)
  }
  inspect.onclick=()=>{inspect.ariaPressed=String(inspect.ariaPressed!=='true');for(const s of data)s.panel.classList.toggle('exploded',inspect.ariaPressed==='true')}
  const move=document.getElementById('move')

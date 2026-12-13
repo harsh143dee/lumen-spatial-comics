@@ -29,14 +29,21 @@ const Spatial=(()=>{
      }
    }
    p.planes.forEach((c,j)=>{
-     const [dx,dy]=Planes.shift(z[j],strength,u,v)
+     let [dx,dy]=Planes.shift(z[j],strength,u,v)
+     if(scene?.shader&&j===0)dx=dy=0
+     if(scene&&j===3&&scene.textBounds&&!still){
+       const [l,t,r,b]=scene.textBounds
+       const pad=(1-1/scene.cover)/2
+       dx=Lumen.clamp(dx,Math.min(0,pad-l),Math.max(0,1-pad-r))
+       dy=Lumen.clamp(dy,Math.min(0,pad-t),Math.max(0,1-pad-b))
+     }
      const value=`translate3d(${(dx*100).toFixed(3)}%,${(dy*100).toFixed(3)}%,0)`
      if(c.dataset.at!==value){
        c.style.transform=value;c.dataset.at=value
        if(j===3)c.firstElementChild.style.filter=`drop-shadow(${(-u*4).toFixed(1)}px ${(5-v*3).toFixed(1)}px 5px #21142a55)`
      }
    })
-   scene?.shader?.draw(u,v,strength,scene.edge)
+   scene?.shader?.draw(u,v,strength,scene.edge,z)
  }
  function camera(){
    const x={x:0,v:0},y={x:0,v:0}
@@ -54,12 +61,28 @@ varying vec2 uv;
 uniform sampler2D artwork,field;
 uniform vec2 tilt;
 uniform float strength,edge;
+uniform vec3 planes;
 void main(){
  vec2 border=min(uv,1.-uv);
  float taper=smoothstep(0.,.002+.12*edge,min(border.x,border.y));
- float z=texture2D(field,uv).r;
- vec2 displaced=uv-tilt*strength*(z-.5)*.38*taper;
- gl_FragColor=texture2D(artwork,clamp(displaced,vec2(.0001),vec2(.9999)));
+ // March from the nearest surface to the far plane. Interpolate the
+ // first depth crossing to avoid visible bands at oblique angles.
+ vec2 ray=tilt*vec2(1.,.72)*strength*taper;
+ vec2 previous=uv-ray*planes.z;
+ vec2 hit=previous;
+ float last=1.;
+ for(int i=0;i<=20;i++){
+   float z=1.-float(i)*.05;
+   float travel=mix(mix(planes.x,planes.y,min(1.,z*2.)),planes.z,max(0.,z*2.-1.));
+   vec2 sampleUV=clamp(uv-ray*travel,vec2(.0001),vec2(.9999));
+   float delta=z-texture2D(field,sampleUV).r;
+   if(delta<=0.){
+     hit=i==0?sampleUV:mix(previous,sampleUV,last/max(last-delta,.00001));
+     break;
+   }
+   hit=sampleUV;previous=sampleUV;last=delta;
+ }
+ gl_FragColor=texture2D(artwork,clamp(hit,vec2(.0001),vec2(.9999)));
 }`
 function webgl(canvas){
  const gl=canvas.getContext('webgl',{alpha:false,preserveDrawingBuffer:true})
@@ -78,7 +101,7 @@ function webgl(canvas){
  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW)
  const a=gl.getAttribLocation(program,'p')
  gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);gl.enableVertexAttribArray(a)
- const u=Object.fromEntries(['artwork','field','strength','edge','tilt'].map(k=>[k,gl.getUniformLocation(program,k)]))
+ const u=Object.fromEntries(['artwork','field','strength','edge','tilt','planes'].map(k=>[k,gl.getUniformLocation(program,k)]))
  for(const [i,name] of ['artwork','field'].entries()){
    gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
    for(const t of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,t,gl.CLAMP_TO_EDGE)
@@ -90,26 +113,47 @@ function webgl(canvas){
      gl.activeTexture(gl.TEXTURE0+i)
      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c)
    },
-   draw(x,y,strength,edge){
-     const key=[x.toFixed(3),y.toFixed(3),strength,edge].join()
+   draw(x,y,strength,edge,z){
+     const key=[x.toFixed(3),y.toFixed(3),strength,edge,...z].join()
      if(this.last===key)return
      this.last=key
      gl.viewport(0,0,canvas.width,canvas.height)
-     gl.uniform2f(u.tilt,x,y)
+     gl.uniform2f(u.tilt,x,y);gl.uniform3f(u.planes,z[0]/55,z[1]/55,z[2]/55)
      gl.uniform1f(u.strength,strength);gl.uniform1f(u.edge,edge)
      gl.drawArrays(gl.TRIANGLE_STRIP,0,4)
    }
  }
 }
+function dialogueBounds(s){
+ const c=document.createElement('canvas');c.width=c.height=100
+ const g=c.getContext('2d');g.drawImage(s.layers[3],0,0,100,100)
+ const pixels=g.getImageData(0,0,100,100).data
+ let l=100,t=100,r=0,b=0
+ for(let i=0;i<10000;i++)if(pixels[i*4+3]>40){
+   const x=i%100,y=i/100|0
+   l=Math.min(l,x);t=Math.min(t,y);r=Math.max(r,x+1);b=Math.max(b,y+1)
+ }
+ s.textBounds=[l/100,t/100,r/100,b/100]
+}
+function refreshShader(s,renderer){
+ const c=document.createElement('canvas');c.width=s.layers[0].width;c.height=s.layers[0].height
+ const g=c.getContext('2d')
+ // Recombine the three art planes only. Lettering always stays separate.
+ for(const plate of s.layers.slice(0,3))g.drawImage(plate,0,0)
+ renderer.update(0,c);renderer.update(1,s.map);renderer.last=''
+ renderer.draw(0,0,s.strength,s.edge,s.z)
+ s.panel.classList.add('relief')
+}
 function attachShader(s){
+ dialogueBounds(s)
  if(!s.map||s.shader||s.skipGL)return
  const gpu=document.createElement('canvas'),base=s.layers[0]
  gpu.width=base.width;gpu.height=base.height
  try{
    const renderer=webgl(gpu)
    if(!renderer){s.skipGL=true;return}
-   renderer.update(0,base);renderer.update(1,s.map);renderer.draw(0,0,s.strength,s.edge)
-   const restore=()=>{gpu.remove();s.shader=null;s.skipGL=true}
+   refreshShader(s,renderer)
+   const restore=()=>{gpu.remove();s.panel.classList.remove('relief');s.shader=null;s.skipGL=true}
    gpu.addEventListener('webglcontextlost',restore)
    base.parentElement.append(gpu)
    s.shader=renderer

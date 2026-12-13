@@ -31,7 +31,7 @@ Use Node 22 or newer. Optional on Linux with Mesa EGL and GLESv2, run `python3 s
 
 ## Studio workflow
 
-- **Auto-Spatial** accepts up to 10 flat images. Each becomes one panel. A local estimate appears first. A dedicated worker tries Depth Anything V2 Small q8 with Transformers.js and WASM. It fetches runtime assets from jsDelivr and model assets from Hugging Face. Image data stays on your device. If the request fails or exceeds 22 seconds per job, the local estimate remains usable.
+- **Instant Local** accepts up to 10 flat images. Each becomes one panel. A local estimate appears first. A dedicated worker tries Depth Anything V2 Small q8 with Transformers.js and WASM. It fetches runtime assets from jsDelivr and model assets from Hugging Face. Image data stays on your device. If the request fails or exceeds 22 seconds per job, the local estimate remains usable.
 - **Layer Stack** accepts 2–4 images for one panel. For two images use background and subject. For three use background, midground and subject. A fourth image supplies dialogue. Upper layers should have transparent areas. Use matching dimensions and adjust the assignments in Layer order.
 - **Pop-out box** pushes the selected rectangle to the nearest artwork band. **Pin bubble** overrides it with a rigid dialogue cutout. Disable auto bubbles to correct false detections. Undo removes the most recent box.
 - **View in Main Reader** mounts the same scene objects as a strip. Open Depth controls to edit the panel closest to the viewport center. The Last Signal button restores the original episode.
@@ -39,10 +39,20 @@ Use Node 22 or newer. Optional on Linux with Mesa EGL and GLESv2, run `python3 s
 
 ## Engineering notes
 
-The shared engine in dist/engine.js uses damped springs, pointer or relative orientation, and scroll position. Default strength is 0.040 UV, with an 8% total travel difference between the far and dialogue planes at full deflection from center. Separate canvas planes work without WebGL. On supported devices the first four auto panels also get a clamped background shader. No speech pixels are passed to the displacement shader.
+The shared engine in dist/engine.js uses damped springs, pointer or relative orientation, and scroll position. Default strength is 0.040 UV, with an 8% total travel difference between the far and dialogue planes at full deflection from center. Separate canvas planes work without WebGL. On supported devices the first four auto panels also get a 20-step clamped parallax occlusion shader over the combined artwork. No speech pixels are passed to the displacement shader.
 
 dist/planes.js filters model depth or estimates depth from border color frequency, center weight and vertical position. It uses histogram valleys near percentile cuts, white-region flood fill with an ink test, manual overrides, directional fill and feathering by mask interpolation. Fine hair, large occlusions and unoutlined text can leave artifacts. The fill approximates hidden content. A box includes background inside its rectangle. Use Layer Stack for precise authored silhouettes. Input images are downsampled to at most 1,400 pixels on the long side, or 900 in longer strips.
 
 Run browser checks by serving the repository root with Python on localhost and opening /browser-check.html. The page uses only bundled art and tests actual upload handlers with File objects, four populated planes, animation, the inspector, reader transfer and a portable HTML replay. Keep the tab visible. The Actions workflow runs Node tests. Physical sensor behavior and frame rate vary by device.
 
 Original episode, dialogue and composition created for this project. OpenAI image generation produced the illustrations. No commercial comic panels, credentials or participant data are included.
+
+## Optional Pro AI layers
+
+Use Node 22.13+ and run `npm run dev` at the repository root. Open http://127.0.0.1:4173. The Python static server supports the free experience only. Choose **Try Sample Panel** for the original pre-separated scene. It demonstrates the renderer without a fal request. It was assembled from episode art and is not a fal result.
+
+For a paid run, choose Pro AI Layers and select one panel. Studio checks for near-black screenshot borders, crops and encodes a JPEG locally. Confirming separation sends it through /api/decompose to [fal](https://fal.ai/models/google/nano-banana-3/layer-decomposition/api). Without a sponsored key, enter a personal fal key only on a trusted deployment. The tab uses sessionStorage and passes it through the proxy for authentication. Use Forget key afterwards. Provider output URLs can expire. Export HTML to keep a portable copy. Inspect edges and lettering before sharing. AI can change details.
+
+For Vercel import the repository with the Other preset, install dependencies and use dist for static output. The Node function uses @fal-ai/client. For sponsorship configure FAL_KEY, UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN as private server variables. The Worker version uses D1 binding DB or the same Redis configuration. With durable storage, the proxy reserves at most 3 attempts per IP and 15 total each UTC day, including failed attempts. Missing client IPs share one bucket. Sponsored requests fail closed without working storage. Personal keys on installations without storage are billed directly without this cap. Set a provider spending limit separately. Pricing varies and a timeout may still incur charges. Avoid request header and body logging.
+
+Proxy tests use simulated provider responses and local SQLite. Live billing, external PNG delivery and the Vercel deployment require independent verification.
