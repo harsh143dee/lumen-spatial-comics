@@ -16,8 +16,9 @@ void main(){
  vec4 color=texture2D(artwork,clamp(displaced,vec2(.001),vec2(.999)));
  gl_FragColor=mix(color,vec4(m.r,m.r,m.r,1.)+vec4(0.,0.,lock*.6,0.),debug);
 }`
-const canvas=$('gl'),frame=$('frame'),pins=$('pins'),statusLine=$('status')
-const config={version:1,source:'sunset.webp',pins:[],depth:.62,pop:.75,edge:.45}
+let canvas=$('gl')
+const frame=$('frame'),pins=$('pins'),statusLine=$('status')
+const config={version:1,source:'signal-sample.webp',pins:[],depth:.62,pop:.75,edge:.45}
 let renderer,loaded=false,debug=false,drawing=false,start,box,lastFrame='',generation=0
 const surface=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c}
 let art=surface(1,1),field=surface(160,160),heights
@@ -105,6 +106,17 @@ async function openArt(src,name){
    const scale=Math.min(1,1800/Math.max(img.width,img.height))
    const temp=surface(Math.max(1,Math.round(img.width*scale)),Math.max(1,Math.round(img.height*scale)))
    temp.getContext('2d').drawImage(img,0,0,temp.width,temp.height)
+   if(src==='sunset.webp'){
+     const character=new Image();character.src='mira.webp';await character.decode()
+     if(id!==generation)return
+     const brush=temp.getContext('2d')
+     brush.drawImage(character,640,104,1040,1040)
+     brush.beginPath();brush.ellipse(343,250,218,116,0,0,Math.PI*2)
+     brush.fillStyle='#fffefa';brush.fill()
+     brush.strokeStyle='#201429';brush.lineWidth=4;brush.stroke()
+     brush.fillStyle='#201429';brush.font='italic bold 42px Arial';brush.textAlign='center'
+     brush.fillText('Dad… can you',343,242);brush.fillText('hear me?',343,291)
+   }
    const ctx=field.getContext('2d',{willReadFrequently:true})
    ctx.clearRect(0,0,160,160);ctx.drawImage(temp,0,0,160,160)
    heights=Lumen.estimate(ctx.getImageData(0,0,160,160).data,160,160)
@@ -115,8 +127,12 @@ async function openArt(src,name){
  finally{if(src.startsWith('blob:'))URL.revokeObjectURL(src)}
 }
 function startStudio(){
- if(renderer===undefined)renderer=webgl()
- if(!loaded)openArt('sunset.webp','sunset.webp')
+ if(renderer===undefined){
+   try{renderer=webgl()}catch{
+     const fresh=canvas.cloneNode(false);canvas.replaceWith(fresh);canvas=fresh;renderer=null
+   }
+ }
+ if(!loaded)openArt('sunset.webp','signal-sample.webp')
  else resizeFrame()
 }
 for(const k of ['depth','pop','edge']){

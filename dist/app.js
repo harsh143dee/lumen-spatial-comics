@@ -113,7 +113,10 @@ function animate(now){
    p.querySelectorAll('.content').forEach((c,j)=>{
      const speed=inspect?0:[-1.65,-.65,1.9,3.2][j]
      const value=`translate3d(${(x*speed).toFixed(2)}%,${(v*speed*.72).toFixed(2)}%,0)`
-     if(c.dataset.at!==value){c.style.transform=value;c.dataset.at=value}
+     if(c.dataset.at!==value){
+       c.style.transform=value;c.dataset.at=value
+       if(j===3)c.firstElementChild.style.filter=`drop-shadow(${(-x*4).toFixed(1)}px ${(6-v*3).toFixed(1)}px 5px #20152455)`
+     }
    })
  })
  Array.from($('rail').children).forEach((b,i)=>b.classList.toggle('active',i===active))
