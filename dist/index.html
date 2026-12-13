@@ -20,7 +20,8 @@
 </main>
 <main id="studio" hidden>
 <div class="toolbar"><div><small>CREATOR STUDIO</small><h1>Make a spatial panel</h1></div>
-<button class="solid" id="upload" data-icon="upload">Upload image</button></div>
+<div class="actions studioActions"><button id="upload" data-icon="upload">Upload image</button>
+<button class="solid" id="viewPanel" data-icon="expand" disabled>Spatial Preview</button></div></div>
 <div class="grid"><div><div id="preview"><div id="frame"><canvas id="gl"></canvas><div id="pins"></div></div></div>
 <p id="status" role="status"></p></div>
 <section class="settings">
@@ -39,5 +40,15 @@
 </main>
 <footer><a href="evidence.html">Codex evidence pack ↗</a></footer>
 <dialog><button id="close" aria-label="Close">×</button><div id="info"></div></dialog>
+<dialog id="viewer" aria-label="Spatial Preview">
+<div class="viewerBar"><div><small>SPATIAL PREVIEW</small><strong id="panelName"></strong></div>
+<button id="leaveViewer" autofocus>Back to Studio ×</button></div>
+<div id="stage"></div>
+<div class="viewerFooter">
+<div class="views"><button id="original" aria-pressed="false">2D Original</button><button id="relief" aria-pressed="true">3D Spatial</button></div>
+<button id="orbit" aria-pressed="false">Auto motion</button>
+</div>
+<p id="viewerHint"></p>
+</dialog>
 <script src="core.js"></script><script src="app.js"></script><script src="studio.js"></script>
 </body></html>

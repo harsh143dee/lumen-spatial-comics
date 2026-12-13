@@ -14,7 +14,7 @@ section{border-top:1px solid var(--line);margin-top:26px}code{color:#d9cfff;over
 <p>Codex evidence pack · Browser MVP · <a href="index.html">Launch Lumen</a></p>
 <img src="station.webp" alt="Twilight at the station from The Last Signal">
 <h2>What to try first</h2>
-<p>Move the pointer over Mira, press <b>I</b> and look at where her words sit. Close the inspector. In Studio, draw a pin around the same dialogue on the flattened sample. Toggle the depth view, then export your settings.</p>
+<p>Move the pointer over Mira, press <b>I</b> and look at where her words sit. Close the inspector. In Studio, draw a pin around the same dialogue on the flattened sample. Toggle the depth view, then open Spatial Preview. Compare 2D Original with 3D Spatial, drag to take control, and return to Studio to export your settings.</p>
 <section><h2>01 &nbsp; Understand</h2>
 <p>A comic reader needs to read lettering while following action. Applying a different displacement to every pixel can bend letters alongside hair and clouds. The acceptance test was simple. With motion on, dialogue in the authored chapter should move as one rigid object.</p></section>
 <section><h2>02 &nbsp; Plan</h2>
@@ -26,7 +26,7 @@ section{border-top:1px solid var(--line);margin-top:26px}code{color:#d9cfff;over
 <li><a href="studio.js">Shader and Studio</a> store relief and text protection in separate texture channels. Pinned areas share a shift. Edge taper reduces sampling beyond the frame.</li></ul></section>
 <section><h2>04 &nbsp; Test</h2>
 <p><a href="test-log.txt">View the local test output</a>. Six Node tests passed, covering settings round trips, malformed inputs, pointer bounds, spring recovery, unavailable sensors and a depth sanity check. Mesa compiled and linked both GLSL ES stages.</p>
-<p>Browser checks covered the reader, exploded planes, a 375-pixel layout, Studio sample, pin count, depth toggle and JSON download event. The browser selected Canvas fallback. Hardware WebGL rendering, physical gyroscope behavior and sustained frame rate remain unverified.</p></section>
+<p>Browser checks covered the reader, exploded planes, a 375-pixel layout, Studio sample, a WebP upload, full-screen 2D and 3D comparison, motion pause, return to Studio, pin count, depth toggle and JSON download event. The browser selected Canvas fallback. Hardware WebGL rendering, physical gyroscope behavior and sustained frame rate remain unverified.</p></section>
 <section><h2>05 &nbsp; Review</h2>
 <p>The first inspector preview placed the outer planes close to the frame edge. Codex reduced their scale and moved dialogue inward for inspection. The first Studio sample had no text, so it was replaced with a flattened character scene and a speech bubble for a reproducible pinning test.</p>
 <p>The estimator uses contrast, saturation and composition priors. There is no learned depth inference or automatic OCR. Strong motion can expose seams. Keep the original file alongside the exported settings.</p></section>

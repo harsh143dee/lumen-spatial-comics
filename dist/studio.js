@@ -61,7 +61,10 @@ function webgl(){
 }
 function resizeFrame(){
  const ratio=art.width/art.height
- frame.style.width=Math.min($('preview').clientWidth-42,innerHeight*.72*ratio)+'px'
+ const expanded=viewer.open
+ const w=expanded?stage.clientWidth*.94:$('preview').clientWidth-42
+ const h=expanded?stage.clientHeight*.94:innerHeight*.72
+ frame.style.width=Math.max(1,Math.min(w,h*ratio))+'px'
  frame.style.aspectRatio=ratio
 }
 addEventListener('resize',resizeFrame)
@@ -82,6 +85,17 @@ function rebuild(){
 }
 function drawStudio(x,y){
  if(!loaded)return
+ if(viewer.open){
+   if(flat)return
+   if(auto){
+     const phase=(performance.now()-began)*.0011
+     x=.86*Math.sin(phase);y=.52*Math.sin(phase*.73)
+   }else if(!gyro){
+     x=Lumen.spring(px,targetX,1/60);y=Lumen.spring(py,targetY,1/60)
+   }
+   const amount=Math.max(config.depth,config.pins.length?config.pop:0)
+   frame.style.transform='perspective(1400px) rotateY('+(x*6*amount)+'deg) rotateX('+(-y*5*amount)+'deg)'
+ }
  if(drawing)x=y=0
  const key=[x.toFixed(3),y.toFixed(3),debug].join()
  if(lastFrame===key)return
@@ -100,6 +114,7 @@ function drawStudio(x,y){
 }
 async function openArt(src,name){
  const id=++generation
+ $('viewPanel').disabled=true
  try{
    const img=new Image();img.src=src;await img.decode()
    if(id!==generation)return
@@ -122,9 +137,9 @@ async function openArt(src,name){
    heights=Lumen.estimate(ctx.getImageData(0,0,160,160).data,160,160)
    art=temp;canvas.width=art.width;canvas.height=art.height
    config.source=name;config.pins=[]
-   setDrawing(false);resizeFrame();renderer?.update(0,art);rebuild();loaded=true
+   setDrawing(false);resizeFrame();renderer?.update(0,art);rebuild();loaded=true;$('viewPanel').disabled=false
  }catch{statusLine.textContent='Cannot read this image. Choose a JPEG, PNG or WebP.'}
- finally{if(src.startsWith('blob:'))URL.revokeObjectURL(src)}
+ finally{if(id===generation)$('viewPanel').disabled=!loaded;if(src.startsWith('blob:'))URL.revokeObjectURL(src)}
 }
 function startStudio(){
  if(renderer===undefined){
@@ -199,3 +214,58 @@ $('json').onchange=async e=>{
    config.pins=p.pins;setDrawing(false);rebuild()
  }catch{statusLine.textContent='Invalid spatial settings. Choose a Lumen .spatial.json file.'}
 }
+
+// Move the live renderer to the viewer so edits and pins remain in sync.
+const viewer=$('viewer'),stage=$('stage'),px={x:0,v:0},py={x:0,v:0}
+let flat=false,auto=false,began=0,priorDebug=false,targetX=0,targetY=0
+function updateView(){
+ $('original').ariaPressed=String(flat)
+ $('relief').ariaPressed=String(!flat)
+ $('orbit').disabled=flat
+ $('orbit').ariaPressed=String(auto&&!flat)
+ $('orbit').textContent=auto&&!flat?'Pause motion':'Auto motion'
+ $('viewerHint').textContent=flat?'Original image · No depth effects':auto?'Drag on the panel to take control.':gyro?'Tilt your device to explore depth.':'Move your pointer or drag to explore depth.'
+ canvas.style.display=flat?'none':'block'
+ art.style.display=flat?'block':'none'
+ if(flat)frame.style.transform='none'
+ lastFrame=''
+}
+$('viewPanel').onclick=()=>{
+ if(!loaded)return
+ priorDebug=debug;debug=false;setDrawing(false)
+ $('panelName').textContent=config.source
+ stage.append(frame);frame.append(art)
+ art.setAttribute('aria-label','Original panel')
+ canvas.setAttribute('aria-label','Spatial panel')
+ flat=false;auto=!reduce&&!gyro;began=performance.now()
+ px.x=py.x=px.v=py.v=targetX=targetY=0
+ viewer.showModal();document.body.classList.add('viewing')
+ updateView();resizeFrame();drawStudio(0,0)
+}
+$('leaveViewer').onclick=()=>viewer.close()
+viewer.onclose=()=>{
+ art.remove();canvas.style.display='block';frame.style.transform=''
+ $('preview').append(frame);document.body.classList.remove('viewing')
+ debug=priorDebug;lastFrame='';resizeFrame()
+}
+$('original').onclick=()=>{flat=true;updateView()}
+$('relief').onclick=()=>{flat=false;updateView()}
+$('orbit').onclick=()=>{
+ auto=!auto;began=performance.now()
+ targetX=targetY=px.x=py.x=px.v=py.v=0;updateView()
+}
+function followPanel(e){
+ if(flat||gyro||auto)return
+ const r=stage.getBoundingClientRect()
+ targetX=Lumen.clamp(2*(e.clientX-r.left)/r.width-1)
+ targetY=Lumen.clamp(2*(e.clientY-r.top)/r.height-1)
+}
+stage.onpointerdown=e=>{
+ if(flat)return
+ stage.setPointerCapture(e.pointerId)
+ if(auto){auto=false;updateView()}
+ followPanel(e)
+}
+stage.onpointermove=followPanel
+stage.onpointerleave=()=>{targetX=targetY=0}
+new ResizeObserver(()=>{if(viewer.open)resizeFrame()}).observe(stage)

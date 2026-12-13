@@ -97,3 +97,25 @@ main{max-width:94%}.toolbar{padding:22px 0 15px;flex-wrap:wrap;gap:14px}.toolbar
 button:disabled{opacity:.45;cursor:default}
 .p1 .balloon{left:6%;top:12%}
 @media(max-width:760px){.p1 .balloon{top:8%}.p5 .fg img{left:-100%}}
+.viewing{overflow:hidden}
+#viewer{width:100vw;height:100dvh;max-width:none;max-height:none;border:none;border-radius:0;padding:16px 4%;background:#0f0e16}
+#viewer[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}
+.viewerBar,.viewerFooter,.views{display:flex;align-items:center;gap:10px}
+.viewerBar{justify-content:space-between;padding-bottom:12px}
+.viewerBar>div{min-width:0}
+#panelName{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:5px}
+#leaveViewer,#orbit{border:1px solid #423855;flex:none}
+#stage{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;touch-action:none;cursor:grab;background:radial-gradient(ellipse,#302549,#101018 74%);overflow:hidden;border-radius:16px}
+#stage:active{cursor:grabbing}
+#stage #frame{border-radius:8px;box-shadow:0 16px 50px #0009}
+.viewerFooter{justify-content:center;padding-top:14px}
+.views{background:#211e30;padding:4px;border-radius:12px;gap:2px}
+#viewer button[aria-pressed=true]{color:#ede5ff;background:#503a86}
+#viewerHint{text-align:center;margin:8px 0 0;font-size:13px}
+#status{overflow-wrap:anywhere}
+@media(max-width:760px){
+.studioActions{width:100%;justify-content:space-between}
+#viewer{padding:12px 2%}
+#viewer button{padding:10px 8px;font-size:12px}
+.viewerFooter{gap:5px;flex-wrap:wrap}
+}
