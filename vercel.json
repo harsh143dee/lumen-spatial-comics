@@ -1,1 +1,1 @@
-{"outputDirectory":"dist","functions":{"api/decompose.mjs":{"maxDuration":240}},"rewrites":[{"source":"/evidence","destination":"/evidence.html"}]}
+{"outputDirectory":"dist","functions":{"api/analyze-panel.mjs":{"maxDuration":45},"api/decompose.mjs":{"maxDuration":240}},"rewrites":[{"source":"/evidence","destination":"/evidence.html"}]}

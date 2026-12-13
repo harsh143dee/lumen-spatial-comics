@@ -176,4 +176,12 @@ summary{cursor:pointer;padding:10px;color:var(--accent)}
 #forgetKey{padding:3px 4px;color:#d0c2ff}
 #proDialog h2{margin-top:10px}
 @media(max-width:760px){.guideRow{align-items:flex-start;flex-wrap:wrap}#modes{gap:4px}#modes button{font-size:12px;line-height:1.2}#modes span{font-size:10px}#proDialog{padding:16px}}
-.created.relief:not(.exploded) .layer:nth-child(2),.created.relief:not(.exploded) .layer:nth-child(3),.created.relief.exploded .layer:first-child canvas+canvas{display:none}
+.created.relief:not(.exploded) .layer:nth-child(2),.created.relief.exploded .layer:first-child canvas+canvas{display:none}
+.smooth:not(.exploded) .layer:nth-child(2),.smooth:not(.exploded):not(.locked) .layer:nth-child(3) canvas:first-child,.smooth.exploded .speechPiece,.smooth.locked .speechPiece{display:none}
+.created.smooth:not(.exploded) .layer:nth-child(3) .content{scale:1}
+#semantic{margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#semantic span,#groqDialog p{font-size:14px;color:#bbb6ca;overflow-wrap:anywhere}
+#vision,#badge{background:#211c36;color:#c7b6ff;border:1px solid #594a83}
+#badge{display:inline-block;padding:6px 10px;margin-top:10px;font-size:12px;border-radius:20px}
+#groqKey{width:100%;padding:12px;background:#151420;color:white;border:1px solid #635783;border-radius:10px;margin-top:8px}
+#semantic[hidden],#badge[hidden]{display:none}

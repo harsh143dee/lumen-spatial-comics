@@ -11,6 +11,7 @@ async function runFal(key,input){
 export default {
  async fetch(request,env){
    const path=new URL(request.url).pathname
+   if(path==='/api/analyze-panel')return handle(request,env,request.headers.get('cf-connecting-ip'),groq,true)
    if(path==='/api/decompose')return handle(request,env,request.headers.get('cf-connecting-ip'),runFal)
    const name=path==='/'?'index.html':path==='/evidence'?'evidence.html':path.slice(1)
    if(!Object.hasOwn(assets,name))return new Response('Missing file',{status:404})

@@ -30,30 +30,10 @@ function analyze(s){
  s.rgb=ctx(c).getImageData(0,0,w,h).data
  s.bubbles=Planes.bubbles(s.rgb,w,h)
  s.base=Planes.depth(s.rgb,w,h)
- s.engine='Local comic depth'
+ s.engine='Local Smooth Depth'
  reslice(s)
 }
-function reslice(s){
- const {art,w,h,rgb,base,edits}=s
- const {layers,map}=Planes.slice(rgb,w,h,base,s.detect?s.bubbles:new Uint8Array(w*h),edits)
- s.map=grayscale(map,w,h)
- s.layers=layers.map(({alpha,holes,patch},z)=>{
-   const c=surface(art.width,art.height),g=ctx(c)
-   g.drawImage(art,0,0)
-   if(patch){
-     const fill=bitmap(patch,w,h),f=ctx(fill)
-     f.globalCompositeOperation='destination-in'
-     f.drawImage(grayscale(holes,w,h,true),0,0)
-     g.drawImage(fill,0,0,c.width,c.height)
-   }
-   if(z){
-     g.globalCompositeOperation='destination-in'
-     g.drawImage(grayscale(alpha,w,h,true),0,0,c.width,c.height)
-   }
-   return c
- })
- compose(s)
-}
+function reslice(s){smoothScene(s)}
 function compose(s){
  const gpu=s.panel?.querySelector('.layer canvas+canvas')
  const previous=s.panel
@@ -62,7 +42,7 @@ function compose(s){
  if(s.shader&&gpu){
    dialogueBounds(s);refreshShader(s,s.shader)
    s.panel.planes[0].append(gpu)
- }else if(s.map&&s.index<4)attachShader(s)
+ }else if(s.map)attachShader(s)
  else dialogueBounds(s)
  if(reading?.includes(s)&&!$('reader').hidden){
    const index=reading.indexOf(s);panels[index]=s.panel
@@ -139,20 +119,24 @@ function improve(list){
      const map=await modelDepth(s)
      s.pending=false
      if(!banks[0].includes(s))continue
-     if(map){
-       s.base=Planes.depth(s.rgb,s.w,s.h,map);s.engine='AI depth · Depth Anything V2';reslice(s)
-     }else s.engine='Local comic depth · AI unavailable'
+     if(!s.vision&&map){
+       s.base=Planes.depth(s.rgb,s.w,s.h,map);s.engine='Local Smooth Depth · Depth Anything V2';reslice(s)
+     }else if(!s.vision)s.engine='Local Smooth Depth · AI unavailable'
      if(s===current()){mount();refreshStatus()}
    }
  })
 }
 function refreshStatus(){
  const s=current()
- progress.hidden=!s?.pending
+ progress.hidden=!s?.pending||!!s?.vision
  if(!s)return
- if(s.pending){progress.removeAttribute('value');statusLine.textContent='Estimating 3D depth… Local preview ready · '+s.name;return}
+ $('semantic').hidden=!!stack||proMode
+ $('badge').hidden=!!stack
+ $('resetVision').hidden=!s.vision
+ $('badge').textContent=s.vision?'Groq Vision Semantic 3D':'Local Smooth Depth'
+ if(s.pending&&!s.vision){progress.removeAttribute('value');statusLine.textContent='Estimating 3D depth… Local preview ready · '+s.name;return}
  const count=s.edits.filter(e=>e.kind==='pin').length
- statusLine.textContent=s.engine+(s.cropped?' · Bars removed':'')+(s.map?(s.shader?' · WebGL':' · Canvas'):'')+' · '+s.name+(count?' · '+count+' pinned':'')
+ statusLine.textContent=s.engine+(s.cropped?' · Bars removed':'')+(s.map?(s.shader&&!s.shader.cpu?' · WebGL':' · Canvas'):'')+' · '+s.name+(count?' · '+count+' pinned':'')
 }
 async function choose(kind){
  if(loading)return
@@ -276,7 +260,7 @@ function mount(){
  $('orbit').disabled=showFlat||exploded
  $('orbit').ariaPressed=String(auto&&!showFlat&&!exploded)
  $('orbit').textContent=auto&&!showFlat&&!exploded?'Pause motion':'Auto motion'
- $('viewerHint').textContent=showFlat?'Original · No depth effects':exploded?'Four independent planes':auto?'Drag to take control.':'Move your pointer or drag to explore depth.'
+ $('viewerHint').textContent=showFlat?'Original · No depth effects':exploded?(s.map?'Artwork · Depth map · Dialogue':'Four independent planes'):auto?'Drag to take control.':'Move your pointer or drag to explore depth.'
  resizeFrame()
 }
 const viewerCamera=Spatial.camera()
@@ -434,7 +418,7 @@ async function playStrip(data){
    s.layers=await Promise.all(s.layers.map(read));if(s.map)s.map=await read(s.map)
    const p=s.panel=Spatial.panel(s.layers);p.scene=s;p.classList.add('created')
    p.style.aspectRatio=s.layers[0].width+'/'+s.layers[0].height
-   story.append(p);if(index<4)attachShader(s);else dialogueBounds(s)
+   story.append(p);s.index=index;attachShader(s)
  }
  inspect.onclick=()=>{inspect.ariaPressed=String(inspect.ariaPressed!=='true');for(const s of data)s.panel.classList.toggle('exploded',inspect.ariaPressed==='true')}
  const move=document.getElementById('move')

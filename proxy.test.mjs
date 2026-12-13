@@ -62,3 +62,35 @@ test('trim flat black bars but preserve dark scenes',()=>{
  for(let i=1000;i<9000;i++)pixels[i*4]=100
  assert.deepEqual(crop.barBounds(pixels,100,100),[0,10,100,80])
 })
+import {parseVision} from './server/proxy.mjs'
+import smooth from './dist/smooth.js'
+const mapping={subjects:[{label:'courier with case',box_2d:[-1,150,900,1001],depth:1.4,softness:.01}],speech_bubbles:[{box_2d:[10,10,70,80],text:'Still'}],background_gradient:{top_depth:-1,bottom_depth:.8}}
+test('validate semantic coordinates, gradient and invalid JSON',()=>{
+ const v=parseVision(JSON.stringify(mapping))
+ assert.deepEqual(v.subjects[0].box_2d,[0,150,900,1000])
+ assert.equal(v.subjects[0].depth,1);assert.equal(v.subjects[0].softness,.1)
+ assert.equal(v.background_gradient.bottom_depth,.6);assert.equal(v.speech_bubbles[0].depth,.95)
+ assert.throws(()=>parseVision('x'))
+ assert.throws(()=>parseVision(JSON.stringify({...mapping,subjects:[{box_2d:[20,5,0,10]}]})))
+})
+test('semantic field ignores dark or bright clothing pixels',()=>{
+ const f=smooth.smoothField(100,100,new Uint8Array(10000),parseVision(JSON.stringify(mapping)))
+ assert.equal(f[5050],255);assert.equal(f[5070],255);assert.ok(f[5000]<100)
+})
+test('white horizontal and vertical bars',()=>{
+ const p=new Uint8Array(40000).fill(255)
+ for(let y=8;y<94;y++)for(let x=6;x<90;x++)p[4*(y*100+x)]=80
+ assert.deepEqual(crop.barBounds(p,100,100),[6,8,84,86])
+})
+test('Groq absent, unavailable or returning malformed JSON keeps fallback eligible',async()=>{
+ assert.equal((await handle(request(),{},'x',null,true)).status,401)
+ for(const run of [async()=>{throw Error('offline')},async()=>'{}']){
+  const r=await handle(request('test-only'),{},'x',run,true)
+  assert.equal(r.status,502)
+  assert.match((await r.json()).error,/Local depth/)
+ }
+})
+test('Groq proxy returns only normalized properties',async()=>{
+ const r=await handle(request('test-only'),{},'x',async()=>JSON.stringify({...mapping,extra:'ignore'}),true)
+ assert.equal(r.status,200);assert.deepEqual(await r.json(),parseVision(JSON.stringify(mapping)))
+})

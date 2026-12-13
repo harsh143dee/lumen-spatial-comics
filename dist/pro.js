@@ -1,13 +1,14 @@
-// Only confidently flat, dark borders are removed. Do not crop a night scene.
+// Only confidently flat, monochrome borders are removed. Do not crop a night scene.
 function barBounds(data,w,h){
  function line(horizontal,j){
    const length=horizontal?w:h
-   let dark=0
+   let dark=0,white=0
    for(let t=0;t<length;t++){
      const i=4*(horizontal?j*w+t:t*w+j)
      if(data[i+3]>248&&Math.max(data[i],data[i+1],data[i+2])<=14)dark++
+     else if(data[i+3]>248&&Math.min(data[i],data[i+1],data[i+2])>=241)white++
    }
-   return dark/length
+   return Math.max(dark,white)/length
  }
  function edge(horizontal,end){
    const n=horizontal?h:w

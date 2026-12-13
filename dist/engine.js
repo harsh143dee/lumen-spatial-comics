@@ -4,10 +4,11 @@ const Spatial=(()=>{
  function panel(parts,classes=['','','',''],labels=names){
    const p=document.createElement('article')
    p.className='panel'
+   if(parts.length===3){p.classList.add('smooth');labels=['Original artwork','Depth map','Speech bubbles']}
    parts.forEach((part,j)=>{
      const layer=document.createElement('div'),content=document.createElement('div')
      layer.className='layer '+classes[j];content.className='content'
-     layer.style.setProperty('--shift',(j-1.5)*20+'%')
+     layer.style.setProperty('--shift',(j-(parts.length-1)/2)*(parts.length===3?28:20)+'%')
      if(typeof part==='string')content.innerHTML=part
      else content.append(part)
      layer.append(content);p.append(layer)
@@ -23,15 +24,18 @@ const Spatial=(()=>{
    const u=still?0:Lumen.clamp(x),v=still?0:Lumen.clamp(y+scroll*.85)
    const z=scene?.z||[-30,-12,35,59],strength=scene?.strength??.03
    if(scene){
-     const cover=1+Math.max(...z.map(Math.abs))*strength/55*2.05
+     const cover=scene.map?1.08:1+Math.max(...z.map(Math.abs))*strength/55*2.05
      if(cover!==scene.cover||!p.style.getPropertyValue('--cover')){
        scene.cover=cover;p.style.setProperty('--cover',cover)
      }
    }
-   p.planes.forEach((c,j)=>{
+   p.planes.forEach((c,index)=>{
+     const j=scene?.map&&index===2?3:index
      let [dx,dy]=Planes.shift(z[j],strength,u,v)
      if(scene?.shader&&j===0)dx=dy=0
-     if(scene&&j===3&&scene.textBounds&&!still){
+     if(scene&&j===3&&scene.map){
+       drawBubbles(scene,dx,dy);dx=dy=0
+     }else if(scene&&j===3&&scene.textBounds&&!still){
        const [l,t,r,b]=scene.textBounds
        const pad=(1-1/scene.cover)/2
        dx=Lumen.clamp(dx,Math.min(0,pad-l),Math.max(0,1-pad-r))
@@ -40,7 +44,7 @@ const Spatial=(()=>{
      const value=`translate3d(${(dx*100).toFixed(3)}%,${(dy*100).toFixed(3)}%,0)`
      if(c.dataset.at!==value){
        c.style.transform=value;c.dataset.at=value
-       if(j===3)c.firstElementChild.style.filter=`drop-shadow(${(-u*4).toFixed(1)}px ${(5-v*3).toFixed(1)}px 5px #21142a55)`
+       if(j===3)(scene?.map?c:c.firstElementChild).style.filter=`drop-shadow(${(-u*4).toFixed(1)}px ${(5-v*3).toFixed(1)}px 5px #21142a55)`
      }
    })
    scene?.shader?.draw(u,v,strength,scene.edge,z)
@@ -71,8 +75,8 @@ void main(){
  vec2 previous=uv-ray*planes.z;
  vec2 hit=previous;
  float last=1.;
- for(int i=0;i<=20;i++){
-   float z=1.-float(i)*.05;
+ for(int i=0;i<=10;i++){
+   float z=1.-float(i)*.1;
    float travel=mix(mix(planes.x,planes.y,min(1.,z*2.)),planes.z,max(0.,z*2.-1.));
    vec2 sampleUV=clamp(uv-ray*travel,vec2(.0001),vec2(.9999));
    float delta=z-texture2D(field,sampleUV).r;
@@ -126,7 +130,7 @@ function webgl(canvas){
 }
 function dialogueBounds(s){
  const c=document.createElement('canvas');c.width=c.height=100
- const g=c.getContext('2d');g.drawImage(s.layers[3],0,0,100,100)
+ const g=c.getContext('2d');g.drawImage(s.layers.at(-1),0,0,100,100)
  const pixels=g.getImageData(0,0,100,100).data
  let l=100,t=100,r=0,b=0
  for(let i=0;i<10000;i++)if(pixels[i*4+3]>40){
@@ -134,28 +138,100 @@ function dialogueBounds(s){
    l=Math.min(l,x);t=Math.min(t,y);r=Math.max(r,x+1);b=Math.max(b,y+1)
  }
  s.textBounds=[l/100,t/100,r/100,b/100]
+ if(s.map)prepareBubbles(s)
 }
 function refreshShader(s,renderer){
  const c=document.createElement('canvas');c.width=s.layers[0].width;c.height=s.layers[0].height
  const g=c.getContext('2d')
  // Recombine the three art planes only. Lettering always stays separate.
- for(const plate of s.layers.slice(0,3))g.drawImage(plate,0,0)
+ g.drawImage(s.layers[0],0,0)
  renderer.update(0,c);renderer.update(1,s.map);renderer.last=''
  renderer.draw(0,0,s.strength,s.edge,s.z)
  s.panel.classList.add('relief')
 }
 function attachShader(s){
  dialogueBounds(s)
- if(!s.map||s.shader||s.skipGL)return
+ if(!s.map||s.shader)return
  const gpu=document.createElement('canvas'),base=s.layers[0]
  gpu.width=base.width;gpu.height=base.height
  try{
-   const renderer=webgl(gpu)
-   if(!renderer){s.skipGL=true;return}
+   const renderer=s.index>=4?null:webgl(gpu)
+   if(!renderer){attachCPU(s);return}
    refreshShader(s,renderer)
-   const restore=()=>{gpu.remove();s.panel.classList.remove('relief');s.shader=null;s.skipGL=true}
+   const restore=()=>{gpu.remove();s.panel.classList.remove('relief');s.shader=null;attachCPU(s)}
    gpu.addEventListener('webglcontextlost',restore)
    base.parentElement.append(gpu)
    s.shader=renderer
- }catch{s.skipGL=true}
+ }catch{attachCPU(s)}
+}
+// Each dialogue component has its own travel budget, even on opposite edges.
+function prepareBubbles(s){
+ const c=s.layers[2],w=c.width,h=c.height
+ const data=c.getContext('2d').getImageData(0,0,w,h).data
+ const queue=new Int32Array(w*h),parts=[]
+ for(let start=0;start<w*h;start++){
+   if(!data[start*4+3])continue
+   let n=1,l=w,r=0,t=h,b=0
+   queue[0]=start;data[start*4+3]=0
+   for(let j=0;j<n;j++){
+     const i=queue[j],x=i%w,y=i/w|0
+     l=Math.min(l,x);r=Math.max(r,x+1);t=Math.min(t,y);b=Math.max(b,y+1)
+     for(const k of [i-1,i+1,i-w,i+w])if(data[4*k+3]&&Math.abs(k%w-x)<=1){
+       data[k*4+3]=0;queue[n++]=k
+     }
+   }
+   if(n<4)continue
+   const piece=document.createElement('canvas')
+   piece.width=r-l;piece.height=b-t
+   const g=piece.getContext('2d'),im=g.createImageData(r-l,b-t)
+   const source=c.getContext('2d').getImageData(l,t,r-l,b-t)
+   const from=new Uint32Array(source.data.buffer),to=new Uint32Array(im.data.buffer)
+   for(let j=0;j<n;j++){
+     const i=queue[j],k=((i/w|0)-t)*(r-l)+i%w-l
+     to[k]=from[k]
+   }
+   g.putImageData(im,0,0)
+   piece.className='speechPiece'
+   piece.style.cssText='inset:auto;left:'+l/w*100+'%;top:'+t/h*100+'%;width:'+(r-l)/w*100+'%;height:'+(b-t)/h*100+'%'
+   c.parentElement.append(piece)
+   parts.push({piece,l:l/w,t:t/h,r:r/w,b:b/h})
+ }
+ s.parts=parts
+}
+function drawBubbles(s,x,y){
+ for(const {piece,l,t,r,b} of s.parts){
+   const dx=Lumen.clamp(x+(l+r-1)*.04,-l,1-r)
+   const dy=Lumen.clamp(y+(t+b-1)*.04,-t,1-b)
+   const value='translate('+dx*100/(r-l)+'%,'+dy*100/(b-t)+'%)'
+   if(piece.style.transform!==value)piece.style.transform=value
+ }
+}
+// Software displacement on devices with no available GL context.
+function attachCPU(s){
+ const gpu=document.createElement('canvas'),src=s.layers[0]
+ const ratio=Math.min(1,640/Math.max(src.width,src.height))
+ const w=gpu.width=Math.max(1,Math.round(src.width*ratio)),h=gpu.height=Math.max(1,Math.round(src.height*ratio))
+ const g=gpu.getContext('2d',{willReadFrequently:true}),im=g.createImageData(w,h)
+ const out=new Uint32Array(im.data.buffer),border=new Float32Array(w*h)
+ let art,depth
+ for(let i=0;i<w*h;i++){const x=i%w,y=i/w|0;border[i]=Math.min(x/w,1-x/w,y/h,1-y/h)}
+ const cpu={cpu:true,update(i,c){
+   g.drawImage(c,0,0,w,h)
+   const data=g.getImageData(0,0,w,h).data
+   if(i)depth=data;else art=new Uint32Array(data.buffer)
+ },draw(x,y,strength,edge,z){
+   const key=[x.toFixed(3),y.toFixed(3),strength,edge,...z].join()
+   if(key===this.last)return
+   this.last=key
+   if(!strength||(!x&&!y)){g.drawImage(s.layers[0],0,0,w,h);return}
+   for(let i=0;i<w*h;i++){
+     const d=depth[i*4]/127.5,j=d>=1?1:0
+     const shift=(z[j]+(z[j+1]-z[j])*(d-j))*strength/55*Math.min(1,border[i]/(.002+.12*edge))
+     const u=Math.max(0,Math.min(w-1,Math.round(i%w-x*shift*w)))
+     const v=Math.max(0,Math.min(h-1,Math.round((i/w|0)-y*.72*shift*h)))
+     out[i]=art[v*w+u]
+   }
+   g.putImageData(im,0,0)
+ }}
+ refreshShader(s,cpu);src.parentElement.append(gpu);s.shader=cpu
 }

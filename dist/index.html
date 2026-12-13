@@ -38,11 +38,19 @@
 <p id="billing" role="status"></p>
 <button id="cancelPro">Cancel</button><button id="confirmPro" class="solid" disabled>Run paid separation</button>
 </dialog>
+<div id="semantic" hidden><button id="vision">Groq Vision</button> <span id="visionNote" role="status">Optional · Map characters and held objects</span><button id="resetVision" hidden>Use local depth</button></div>
+<dialog id="groqDialog" aria-labelledby="groqTitle">
+<small>SEMANTIC DEPTH</small><h2 id="groqTitle">Map this panel with Groq?</h2>
+<p id="visionName"></p><p>Analyze sends a compressed copy through Lumen to Groq. Provider usage may cost money. Only send work you have permission to share.</p>
+<div id="groqOwn"><label for="groqKey">Groq API key</label>
+<input id="groqKey" type="password" autocomplete="off" spellcheck="false" placeholder="Session only">
+<p>The key passes through the server and stays in this tab’s session. <button id="clearGroq">Forget key</button></p></div>
+<p id="groqInfo" role="status"></p><button id="localOnly">Stay local</button> <button id="analyzeGroq" class="solid" disabled>Analyze panel</button></dialog>
 <div id="pages"></div>
 <div class="grid"><div class="workspace">
 <div id="preview"><div id="frame"><div id="mount"></div><div id="pins"></div></div></div>
-<div class="tools"><button id="explode" data-icon="layers">Inspect layers</button><button id="map">Depth view</button><button id="send" class="solid" data-icon="book">View in Main Reader</button></div>
-<progress id="progress" hidden max="100"></progress><p id="status" role="status"></p>
+<div class="tools"><button id="explode" data-icon="layers">Inspect layers</button><button id="map">Show Depth Map</button><button id="send" class="solid" data-icon="book">View in Main Reader</button></div>
+<span id="badge" hidden></span><progress id="progress" hidden max="100"></progress><p id="status" role="status"></p>
 </div>
 <section class="settings">
 <div id="refine"><h3>Refine the panel</h3>
@@ -53,7 +61,7 @@
 <div id="order"></div>
 <hr><button class="solid" id="portable">Export reader HTML</button>
 <button id="save">Export .spatial.json</button><button id="load">Import settings</button>
-<p>HTML includes the art. JSON stores settings only. Only confirmed Pro runs send a panel to fal.ai.</p>
+<p>HTML includes the art. JSON stores settings only. Only confirmed cloud runs send a panel to Groq or fal.ai.</p>
 </section></div>
 <input type="file" id="file" multiple accept="image/png,image/jpeg,image/webp" hidden><input type="file" id="json" accept=".json" hidden>
 </main>
@@ -69,5 +77,5 @@
 </div>
 <p id="viewerHint"></p>
 </dialog>
-<script src="core.js"></script><script src="planes.js"></script><script src="engine.js"></script><script src="app.js"></script><script src="studio.js"></script><script src="pro.js"></script>
+<script src="core.js"></script><script src="planes.js"></script><script src="engine.js"></script><script src="app.js"></script><script src="smooth.js"></script><script src="studio.js"></script><script src="pro.js"></script><script src="vision.js"></script>
 </body></html>

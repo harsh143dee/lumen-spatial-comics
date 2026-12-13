@@ -1,31 +1,36 @@
 v24.24.0
-✔ round trip (2.145288ms)
-✔ reject invalid pins and settings (0.687685ms)
-✔ pointer stays bounded (0.224547ms)
-✔ settles after suspended tab (0.499231ms)
-✔ unavailable, denied and throwing sensors (0.38586ms)
-✔ depth grows toward center of uniform field (12.310532ms)
-✔ dark subject is nearer than a bright border (4.989066ms)
-✔ model estimate keeps a hard depth edge (4.637438ms)
-✔ enclosed white balloon includes the lettering and excludes outside sky (2.144787ms)
-✔ depth slicing yields four populated layers and an opaque backing (14.513918ms)
-✔ directional fill removes a hole without changing visible pixels (2.697458ms)
-✔ manual pins override subject boxes without altering the input map (4.152978ms)
-✔ opposed layer displacement at default 0.04 UV (0.406942ms)
-✔ renderer translates separate planes, returns to rest in inspector and never warps dialogue (2.420613ms)
-✔ no credential does not contact the paid endpoint (5.845756ms)
-✔ client key is transient, four ordered URLs are returned (4.063394ms)
-✔ sponsored quota fails closed without durable storage (11.08604ms)
-✔ daily quota allows three attempts per address and fifteen total across instances (6.110624ms)
-✔ sponsored route limits before inference and redacts provider exceptions (3.320927ms)
-✔ reject remote inputs, foreign origins and malformed layer lists (0.84432ms)
-✔ trim flat black bars but preserve dark scenes (2.011717ms)
-ℹ tests 21
+✔ round trip (2.343348ms)
+✔ reject invalid pins and settings (0.616568ms)
+✔ pointer stays bounded (0.287543ms)
+✔ settles after suspended tab (0.479792ms)
+✔ unavailable, denied and throwing sensors (0.400032ms)
+✔ depth grows toward center of uniform field (15.45256ms)
+✔ dark subject is nearer than a bright border (4.751034ms)
+✔ model estimate keeps a hard depth edge (4.508668ms)
+✔ enclosed white balloon includes the lettering and excludes outside sky (2.498061ms)
+✔ depth slicing yields four populated layers and an opaque backing (27.746043ms)
+✔ directional fill removes a hole without changing visible pixels (2.226652ms)
+✔ manual pins override subject boxes without altering the input map (3.521131ms)
+✔ opposed layer displacement at default 0.04 UV (0.198919ms)
+✔ renderer translates separate planes, returns to rest in inspector and never warps dialogue (2.268725ms)
+✔ no credential does not contact the paid endpoint (5.599821ms)
+✔ client key is transient, four ordered URLs are returned (3.524096ms)
+✔ sponsored quota fails closed without durable storage (25.263256ms)
+✔ daily quota allows three attempts per address and fifteen total across instances (20.415732ms)
+✔ sponsored route limits before inference and redacts provider exceptions (11.179812ms)
+✔ reject remote inputs, foreign origins and malformed layer lists (2.300363ms)
+✔ trim flat black bars but preserve dark scenes (2.583509ms)
+✔ validate semantic coordinates, gradient and invalid JSON (0.623429ms)
+✔ semantic field ignores dark or bright clothing pixels (20.565954ms)
+✔ white horizontal and vertical bars (1.373808ms)
+✔ Groq absent, unavailable or returning malformed JSON keeps fallback eligible (1.500889ms)
+✔ Groq proxy returns only normalized properties (0.507074ms)
+ℹ tests 26
 ℹ suites 0
-ℹ pass 21
+ℹ pass 26
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 253.577913
+ℹ duration_ms 306.266028
 GLSL ES vertex and fragment shaders compiled and linked.
