@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lumen · Spatial Comics</title>
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header>
+<a class="brand" href="./"><svg viewBox="0 0 36 36" width="34" fill="none"><path fill="#ad96ff" d="M1 11 18 2l17 9-17 9z"/><path stroke="#9074ff" stroke-width="4" d="m2 18 16 8 16-8"/><path stroke="#694be2" stroke-width="4" d="m2 25 16 8 16-8"/></svg>Lumen</a>
+<nav><button id="read" class="selected" data-icon="book">Reader</button><button id="edit" data-icon="sliders">Studio</button></nav>
+<div class="actions"><button id="phone" title="Read on phone" data-icon="phone"></button><button id="expand" title="Full screen" data-icon="expand"></button><button id="help" title="Reader guide" data-icon="help"></button></div>
+</header>
+<main id="reader">
+<div class="toolbar">
+<div><small>EPISODE 01</small><h1>The Last Signal</h1></div>
+<div class="actions"><button id="spatial" aria-pressed="true">3D Motion <i></i></button><button id="inspect" class="solid" data-icon="layers" aria-pressed="false">Inspect layers</button></div>
+</div>
+<aside id="rail" aria-label="Panel navigation"></aside>
+<section id="story"></section>
+<div class="end"><small>END OF EPISODE 01</small><h1>The Last Signal</h1><button class="solid" id="replay">Read again</button> <button id="create">Open Studio</button></div>
+</main>
+<main id="studio" hidden>
+<div class="toolbar"><div><small>CREATOR STUDIO</small><h1>Make a spatial panel</h1></div>
+<button class="solid" id="upload" data-icon="upload">Upload image</button></div>
+<div class="grid"><div><div id="preview"><div id="frame"><canvas id="gl"></canvas><div id="pins"></div></div></div>
+<p id="status" role="status"></p></div>
+<section class="settings">
+<h3>Depth controls</h3>
+<label>Parallax depth <output></output><input type="range" id="depth" value="62"></label>
+<label>Bubble pop-out <output></output><input type="range" id="pop" value="75"></label>
+<label>Edge clamp <output></output><input type="range" id="edge" value="45"></label>
+<button id="map">Show depth map</button>
+<hr><h3>Speech bubbles</h3>
+<p>Draw a box around dialogue to keep it sharp.</p>
+<button id="pin">Pin area</button> <button id="undo">Undo</button>
+<hr><button class="solid" id="save">Export .spatial.json</button>
+<button id="load">Import settings</button><p>Keep the original image with your settings. Images stay on this device.</p>
+</section></div>
+<input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden><input type="file" id="json" accept=".json" hidden>
+</main>
+<footer><a href="evidence.html">Codex evidence pack ↗</a></footer>
+<dialog><button id="close" aria-label="Close">×</button><div id="info"></div></dialog>
+<script src="core.js"></script><script src="app.js"></script><script src="studio.js"></script>
+</body></html>
