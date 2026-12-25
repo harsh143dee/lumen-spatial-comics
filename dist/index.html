@@ -12,7 +12,7 @@
 <button id="unfocus" hidden>Exit focus</button>
 <main id="reader" hidden>
 <div id="library"><select id="switcher" aria-label="Episode switcher"><option value="">Featured Demo: Original 5-Panel Episode</option><optgroup label="Uploaded Episodes" id="published"></optgroup></select>
-<button id="importEpisode" data-icon="upload">Import .lumen.json</button><input hidden type="file" accept=".json" id="episodeFile">
+<button class="pdfAction" id="readerPdf">Import PDF</button><button id="importEpisode" data-icon="upload">Import .lumen.json</button><input hidden type="file" accept=".json" id="episodeFile">
 <button id="deleteEpisode" hidden>Delete episode</button></div><div id="readerNotice" role="status"></div>
 <div class="toolbar">
 <div><small>EPISODE 01</small><h1>The Last Signal</h1></div>
@@ -24,7 +24,7 @@
 </main>
 <main id="studio" hidden>
 <div class="toolbar"><div><small>MANHWA DESIGNER WORKBENCH</small><h1>Spatial Authoring Engine</h1></div>
-<div class="actions studioActions"><button id="upload" data-icon="upload">Upload image</button>
+<div class="actions studioActions"><button class="pdfAction" id="enginePdf">Import PDF</button><button id="upload" data-icon="upload">Upload image</button>
 <button class="solid" id="viewPanel" data-icon="expand" disabled>Spatial Preview</button></div></div>
 <div id="modes"><button id="stackMode" aria-pressed="true">Pro Layer Import<span>Separated PNGs</span></button><button id="autoMode" aria-pressed="false">Legacy Panel Converter<span>Flat images · Groq Vision + WebGL</span></button></div>
 <section id="gallery" aria-label="Example panels">
@@ -75,8 +75,22 @@
 <ol id="queue"></ol><p id="emptyQueue">Add a panel above to start your chapter. Each addition captures the current settings.</p>
 <div class="builderHead"><button class="solid" id="publish">Publish &amp; Open in Reader</button><button id="exportEpisode">Export .lumen.json</button><button id="embed">Copy Embed Snippet</button></div>
 <p id="feedback" role="status">Publishing saves on this browser. Share the file to read on another device.</p><textarea aria-label="Embed snippet" hidden id="snippet" readonly></textarea></section>
-<input type="file" id="file" multiple accept="image/png,image/jpeg,image/webp" hidden><input type="file" id="json" accept=".json" hidden>
+<input type="file" id="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf,.pdf" hidden><input type="file" id="json" accept=".json" hidden>
 </main>
+<input id="pdfFile" type="file" accept=".pdf,application/pdf" hidden>
+<dialog id="pdfDialog" aria-labelledby="pdfTitle">
+<small>MANHWA PDF</small><h2 id="pdfTitle">Import PDF</h2>
+<strong id="pdfName"></strong>
+<p id="pdfStatus" role="status"></p>
+<progress id="pdfProgress" hidden></progress>
+<div id="pdfRange" hidden>
+<div class="pageBounds"><label>First page<input type="number" id="pdfFirst" min="1" inputmode="numeric"></label>
+<label>Last page<input type="number" id="pdfLast" min="1" inputmode="numeric"></label></div>
+<p>Each page becomes one spatial panel. Import up to 10 pages at a time. Add them to your episode before importing another batch.</p>
+</div>
+<p class="localPdf">Your PDF stays on this device.</p>
+<div class="actions"><button id="pdfCancel">Cancel</button><button class="solid" id="pdfImport" disabled>Import pages</button></div>
+</dialog>
 <footer><a href="evidence.html">Codex evidence pack ↗</a></footer>
 <dialog id="helpDialog"><button id="close" aria-label="Close">×</button><div id="info"></div></dialog>
 <dialog id="viewer" aria-label="Spatial Preview">
@@ -90,4 +104,4 @@
 <p id="viewerHint"></p>
 </dialog>
 <script src="core.js"></script><script src="planes.js"></script><script src="engine.js"></script><script src="app.js"></script><script src="smooth.js"></script><script src="studio.js"></script><script src="pro.js"></script><script src="vision.js"></script>
-<script src="episodes.js"></script><script src="gallery.js"></script><script src="workbench.js"></script></body></html>
+<script src="episodes.js"></script><script src="gallery.js"></script><script src="workbench.js"></script><script src="pdf-import.js"></script></body></html>

@@ -165,7 +165,7 @@ async function choose(kind){
 }
 function busy(value){
  loading=value
- for(const id of ['autoMode','stackMode','trySample','proMode','upload','viewPanel','send','portable','save','load','subject','pin','detect','map','explode'])$(id).disabled=value
+ for(const id of ['autoMode','stackMode','trySample','proMode','enginePdf','readerPdf','upload','viewPanel','send','portable','save','load','subject','pin','detect','map','explode'])$(id).disabled=value
  $('undo').disabled=value||!current()?.edits.length
 }
 function startStudio(){choose(stack)}
@@ -175,6 +175,11 @@ $('upload').onclick=()=>$('file').click()
 $('file').onchange=async e=>{
  const files=Array.from(e.target.files);e.target.value=''
  if(!files.length)return
+ if(files.some(PdfPanels.isPDF)){
+   if(files.length===1)openPDF(files[0],false)
+   else statusLine.textContent='Select one PDF at a time, separately from image files.'
+   return
+ }
  if((stack===1||stack===3)&&(files.length<2||files.length>5)){statusLine.textContent='Select 2 to 5 layers together.';return}
  if(files.length>10||files.some(f=>!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>20000000)){
    statusLine.textContent='Choose up to 10 JPEG, PNG or WebP images, 20 MB each.';return
@@ -208,7 +213,7 @@ function select(i){
  $('pages').replaceChildren()
  if(banks[stack].length>1)banks[stack].forEach((s,k)=>{
    const b=document.createElement('button')
-   b.textContent='Panel '+(k+1);b.ariaPressed=String(i===k);b.title=s.name;b.onclick=()=>select(k);$('pages').append(b)
+   b.textContent=s.page?'Page '+s.page:'Panel '+(k+1);b.ariaPressed=String(i===k);b.title=s.name;b.onclick=()=>select(k);$('pages').append(b)
  })
  controls(current(),$('controls'));orderControls();mount();refreshStatus()
 }

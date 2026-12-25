@@ -78,3 +78,9 @@ Proxy tests use simulated provider responses and local SQLite. Live billing, ext
 In Legacy Panel Converter, upload a panel and click Groq Vision. Confirm to send a cropped JPEG of at most 1024 pixels on its longest side through /api/analyze-panel. Leave the key empty to stay local. The server uses GROQ_API_KEY or a user-supplied session key. Use a fresh key on a trusted deployment and choose Forget key when done. The same daily limits and server storage requirements apply to both cloud routes. Provider charges can apply. No cloud request happens on upload.
 
 The [Groq vision model](https://console.groq.com/docs/vision) qwen/qwen3.8-27b returns regions and a floor gradient in JSON. The proxy validates boxes and clamps numeric ranges. dist/smooth.js blends rounded subject volumes with separable blur. Show Depth Map reveals the field. Inspect layers separates artwork, depth and lettering. Bounding boxes approximate silhouettes and can include scenery. Use Pop-out box or Pin bubble to adjust a panel. HTML export includes the resulting map. Settings JSON alone cannot reproduce a cloud result. No keys are exported. Integration tests simulate both network failure and a successful model response.
+
+## Importing a PDF chapter
+
+Choose **Import PDF** in Engine or Reader. Select up to ten consecutive pages from an unlocked PDF up to 150 MB. Each page becomes one spatial panel. Use Engine to adjust panels and add batches to an episode before publishing. Reader opens the selection as a preview. The PDF stays on your device.
+
+The bundled PDF.js 5.4.624 modules load on demand (see dist/pdfjs-license.txt). To test in a browser, serve the repository root over HTTP and open /pdf-check.html. It generates a two-page PDF and checks both views, page order, batch addition and range selection.
